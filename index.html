@@ -1660,9 +1660,17 @@ window.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
+
 <script>
 (function() {
-  const HUB_ID = "bemrimessenger_global_hub_artem777";
+  const SLOTS = [
+    "bm_hub_artem777_slot_0",
+    "bm_hub_artem777_slot_1",
+    "bm_hub_artem777_slot_2",
+    "bm_hub_artem777_slot_3",
+    "bm_hub_artem777_slot_4"
+  ];
+
   const svgNs = "http://" + "www.w3.org/2000/svg";
   function fixSvg(bg, fg, lbl, rect) {
     const f = rect ? "<rect x='8' y='8' width='84' height='84' rx='18' fill='" + bg + "'/>" : "<circle cx='50' cy='50' r='44' fill='" + bg + "'/>";
@@ -1683,33 +1691,46 @@ window.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('bm_stickers', JSON.stringify(stickers));
     if (typeof renderStickers === 'function') renderStickers();
   }
+  if (typeof messages !== 'undefined') {
+    messages.forEach(m => {
+      if (m.avatar && m.avatar.includes('w3.org')) m.avatar = fixSvg('#232733', '#eceef2', 'BM', 1);
+      if (m.sticker && fixedMap[m.sticker.id]) m.sticker.img = fixedMap[m.sticker.id];
+    });
+    localStorage.setItem('bm_messages', JSON.stringify(messages));
+    if (typeof renderFeed === 'function') renderFeed();
+  }
   if (typeof profile !== 'undefined' && profile && (!profile.avatar || profile.avatar.includes('w3.org'))) {
     profile.avatar = fixSvg('#232733', '#eceef2', 'BM', 1);
     localStorage.setItem('bm_profile', JSON.stringify(profile));
-    if (typeof renderFeed === 'function') renderFeed();
   }
+  let myPeer = null;
+  let conns = new Map();
+  let mySlot = null;
 
-  let isHost = false;
-  let hubPeer = null;
-  let clientConns = [];
-  let hostConn = null;
-
-  function setOnlineBadge(text) {
+  function setStatus(txt, ok) {
     const b = document.getElementById('netBadge');
     if (b) {
-      b.textContent = text;
-      b.style.color = '#30a46c';
-      b.style.borderColor = 'rgba(48, 164, 108, 0.45)';
+      b.textContent = txt;
+      b.style.cursor = 'pointer';
+      b.title = 'РќР°Р¶РјРё РґР»СЏ РїРµСЂРµРїРѕРґРєР»СЋС‡РµРЅРёСЏ';
+      b.onclick = () => startImmortalMesh(true);
+      b.style.color = ok ? '#30a46c' : '#e5a93b';
+      b.style.borderColor = ok ? 'rgba(48, 164, 108, 0.45)' : 'rgba(229, 169, 59, 0.45)';
     }
   }
 
-  function broadcastFromHost(packet, skipConn) {
-    clientConns = clientConns.filter(c => c && c.open);
-    clientConns.forEach(c => { if (c !== skipConn) try { c.send(packet); } catch (e) {} });
+  function sendPacketToAll(pkt, skipPeerId) {
+    conns.forEach((c, pid) => {
+      if (c && c.open && pid !== skipPeerId) {
+        try { c.send(pkt); } catch (e) {}
+      }
+    });
   }
 
-  function applyPacket(pkt) {
+  function handleIncomingPacket(pkt, fromPeerId) {
     if (!pkt || !pkt.path) return;
+    if (pkt.relay) sendPacketToAll(Object.assign({}, pkt, { relay: false }), fromPeerId);
+
     const p = pkt.path;
     const d = pkt.data;
     const meId = (typeof profile !== 'undefined' && profile) ? profile.id : '';
@@ -1750,7 +1771,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (Array.isArray(d.msgs) && typeof messages !== 'undefined') {
         let chg = false;
         d.msgs.forEach(m => { if (!messages.some(x => x.id === m.id)) { messages.push(m); chg = true; } });
-        if (chg) { localStorage.setItem('bm_messages', JSON.stringify(messages)); if (typeof renderFeed === 'function') renderFeed(); }
+        if (chg) { messages.sort((a, b) => a.id.localeCompare(b.id)); localStorage.setItem('bm_messages', JSON.stringify(messages)); if (typeof renderFeed === 'function') renderFeed(); }
       }
       if (Array.isArray(d.stks) && typeof stickers !== 'undefined') {
         d.stks.forEach(s => { if (!stickers.some(x => x.id === s.id)) stickers.push(s); });
@@ -1761,67 +1782,77 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  window.apiPush = async function(path, data) {
-    const pkt = { path: path, data: data };
-    if (isHost) {
-      broadcastFromHost(pkt, null);
-    } else if (hostConn && hostConn.open) {
-      try { hostConn.send(pkt); } catch (e) {}
-    }
-  };
-
-  function connectAsClient() {
-    isHost = false;
-    const cli = new Peer();
-    cli.on('open', () => {
-      const conn = cli.connect(HUB_ID, { reliable: true });
-      conn.on('open', () => {
-        hostConn = conn;
-        setOnlineBadge('Online (P2P)');
+  function registerConn(c) {
+    if (!c) return;
+    c.on('open', () => {
+      conns.set(c.peer, c);
+      setStatus('РЎРµС‚СЊ Online (' + (conns.size + 1) + ')', true);
+      c.send({
+        path: 'full_sync',
+        data: {
+          msgs: (typeof messages !== 'undefined' ? messages.slice(-40) : []),
+          stks: (typeof stickers !== 'undefined' ? stickers : []),
+          theme: (typeof sharedTheme !== 'undefined' ? sharedTheme : null)
+        }
       });
-      conn.on('data', pkt => applyPacket(pkt));
-      conn.on('close', () => { setTimeout(bootMesh, 1500); });
     });
-    cli.on('error', () => { setTimeout(bootMesh, 2500); });
+    c.on('data', pkt => handleIncomingPacket(pkt, c.peer));
+    c.on('close', () => {
+      conns.delete(c.peer);
+      setStatus(conns.size > 0 ? 'РЎРµС‚СЊ Online (' + (conns.size + 1) + ')' : 'РЎРµС‚СЊ Online (Р–РґСѓ)', true);
+    });
   }
 
-  function bootMesh() {
-    if (typeof Peer === 'undefined') { setTimeout(bootMesh, 500); return; }
-    if (hubPeer && !hubPeer.destroyed) { try { hubPeer.destroy(); } catch (e) {} }
+  window.apiPush = async function(path, data) {
+    sendPacketToAll({ path: path, data: data, relay: true }, null);
+  };
 
-    hubPeer = new Peer(HUB_ID);
-    hubPeer.on('open', () => {
-      isHost = true;
-      setOnlineBadge('Online (Host)');
-      hubPeer.on('connection', conn => {
-        clientConns.push(conn);
-        conn.on('open', () => {
-          conn.send({
-            path: 'full_sync',
-            data: {
-              msgs: (typeof messages !== 'undefined' ? messages.slice(-50) : []),
-              stks: (typeof stickers !== 'undefined' ? stickers : []),
-              theme: (typeof sharedTheme !== 'undefined' ? sharedTheme : null)
-            }
-          });
-        });
-        conn.on('data', pkt => {
-          applyPacket(pkt);
-          broadcastFromHost(pkt, conn);
-        });
+  function claimSlot(idx) {
+    if (idx >= SLOTS.length) {
+      myPeer = new Peer();
+      myPeer.on('open', () => {
+        setStatus('РЎРµС‚СЊ Online', true);
+        SLOTS.forEach(s => registerConn(myPeer.connect(s, { reliable: true })));
+      });
+      myPeer.on('connection', c => registerConn(c));
+      return;
+    }
+
+    const slotId = SLOTS[idx];
+    const p = new Peer(slotId);
+    p.on('open', () => {
+      myPeer = p;
+      mySlot = slotId;
+      setStatus('РЎРµС‚СЊ Online', true);
+      p.on('connection', c => registerConn(c));
+      SLOTS.forEach(otherSlot => {
+        if (otherSlot !== slotId) {
+          registerConn(p.connect(otherSlot, { reliable: true }));
+        }
       });
     });
-
-    hubPeer.on('error', err => {
+    p.on('error', err => {
+      try { p.destroy(); } catch (e) {}
       if (err && err.type === 'unavailable-id') {
-        connectAsClient();
+        claimSlot(idx + 1);
       } else {
-        setTimeout(bootMesh, 3000);
+        setTimeout(() => claimSlot(0), 2500);
       }
     });
   }
 
-  bootMesh();
+  function startImmortalMesh(force) {
+    if (typeof Peer === 'undefined') { setTimeout(() => startImmortalMesh(force), 400); return; }
+    if (force && myPeer) { try { myPeer.destroy(); } catch (e) {} conns.clear(); }
+    setStatus('РџРѕРґРєР»СЋС‡РµРЅРёРµ...', false);
+    claimSlot(0);
+  }
+
+  window.addEventListener('beforeunload', () => {
+    if (myPeer) { try { myPeer.destroy(); } catch (e) {} }
+  });
+
+  startImmortalMesh(false);
 })();
 </script>
 </body>
