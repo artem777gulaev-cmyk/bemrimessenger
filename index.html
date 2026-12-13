@@ -1659,13 +1659,14 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 })();
 </script>
+
 <script>
 (function() {
-  // 1. Чиним картинки у всех 24 встроенных стикеров и аватарки
-  const svgNs = 'http://' + 'www.w3.org/2000/svg';
+  const HUB_ID = "bemrimessenger_global_hub_artem777";
+  const svgNs = "http://" + "www.w3.org/2000/svg";
   function fixSvg(bg, fg, lbl, rect) {
-    const f = rect ? `<rect x='8' y='8' width='84' height='84' rx='18' fill='${bg}'/>` : `<circle cx='50' cy='50' r='44' fill='${bg}'/>`;
-    return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns='${svgNs}' width='100' height='100'>${f}<text x='50' y='60' font-size='30' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='${fg}'>${lbl}</text></svg>`);
+    const f = rect ? "<rect x='8' y='8' width='84' height='84' rx='18' fill='" + bg + "'/>" : "<circle cx='50' cy='50' r='44' fill='" + bg + "'/>";
+    return "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='" + svgNs + "' width='100' height='100'>" + f + "<text x='50' y='60' font-size='30' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='" + fg + "'>" + lbl + "</text></svg>");
   }
   const fixedMap = {
     st1: fixSvg('#2563eb','#fff','BM',1), st2: fixSvg('#16a34a','#fff','GG',0), st3: fixSvg('#d97706','#fff','LOL',0),
@@ -1682,97 +1683,146 @@ window.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('bm_stickers', JSON.stringify(stickers));
     if (typeof renderStickers === 'function') renderStickers();
   }
-  if (typeof profile !== 'undefined' && profile && (!profile.avatar || profile.avatar.includes('http://w3.org'))) {
+  if (typeof profile !== 'undefined' && profile && (!profile.avatar || profile.avatar.includes('w3.org'))) {
     profile.avatar = fixSvg('#232733', '#eceef2', 'BM', 1);
     localStorage.setItem('bm_profile', JSON.stringify(profile));
     if (typeof renderFeed === 'function') renderFeed();
   }
 
-  // 2. Подключаем облачный сервер реального времени без обрезанных URL
-  const s = document.createElement('script');
-  s.src = ['https:/', 'cdn.jsdelivr.net', 'npm', 'mqtt@5.3.5', 'dist', 'mqtt.min.js'].join('/');
-  s.onload = function() {
-    const ROOM = 'bemrimessenger/artem777/global_room_v3';
-    const cid = 'bm_' + Math.random().toString(16).slice(2, 10);
-    const brokers = [
-      ['wss:/', 'broker.emqx.io:8084', 'mqtt'].join('/'),
-      ['wss:/', 'https://hivemq.com', 'mqtt'].join('/')
-    ];
-    let connected = false;
-    let activeCli = null;
+  let isHost = false;
+  let hubPeer = null;
+  let clientConns = [];
+  let hostConn = null;
 
-    function pub(sub, data) {
-      if (connected && activeCli) activeCli.publish(ROOM + '/' + sub, JSON.stringify(data));
+  function setOnlineBadge(text) {
+    const b = document.getElementById('netBadge');
+    if (b) {
+      b.textContent = text;
+      b.style.color = '#30a46c';
+      b.style.borderColor = 'rgba(48, 164, 108, 0.45)';
     }
+  }
 
-    window.apiPush = async function(path, data) {
-      if (!data) { if (path === 'bm_chat') pub('reset', { ts: Date.now() }); return; }
-      pub(path, data);
-    };
+  function broadcastFromHost(packet, skipConn) {
+    clientConns = clientConns.filter(c => c && c.open);
+    clientConns.forEach(c => { if (c !== skipConn) try { c.send(packet); } catch (e) {} });
+  }
 
-    brokers.forEach(url => {
-      const cli = mqtt.connect(url, { clientId: cid + '_' + Math.floor(Math.random()*999), clean: true, reconnectPeriod: 3000 });
-      cli.on('connect', () => {
-        if (connected) { cli.end(); return; }
-        connected = true;
-        activeCli = cli;
-        const badge = document.getElementById('netBadge');
-        if (badge) {
-          badge.textContent = 'Сеть Online';
-          badge.style.color = '#30a46c';
-          badge.style.borderColor = 'rgba(48, 164, 108, 0.45)';
+  function applyPacket(pkt) {
+    if (!pkt || !pkt.path) return;
+    const p = pkt.path;
+    const d = pkt.data;
+    const meId = (typeof profile !== 'undefined' && profile) ? profile.id : '';
+
+    if (p === 'bm_chat' && d && typeof messages !== 'undefined') {
+      if (!messages.some(m => m.id === d.id)) {
+        messages.push(d);
+        localStorage.setItem('bm_messages', JSON.stringify(messages));
+        if (typeof renderFeed === 'function') renderFeed();
+        if (meId && d.uid !== meId) {
+          if (typeof sfx !== 'undefined') sfx.receive();
+          if (typeof bm !== 'undefined' && typeof bm.onReceive === 'function') bm.onReceive(d);
         }
-        cli.subscribe(ROOM + '/#');
-        pub('sync_req', { from: (typeof profile !== 'undefined' && profile) ? profile.id : cid });
+      }
+    } else if (p === 'bm_chat' && !d) {
+      localStorage.removeItem('bm_messages');
+      location.reload();
+    } else if (p.startsWith('bm_chat/') && d && typeof messages !== 'undefined') {
+      const idx = messages.findIndex(x => x.id === d.id);
+      if (idx !== -1) { messages[idx] = d; localStorage.setItem('bm_messages', JSON.stringify(messages)); if (typeof renderFeed === 'function') renderFeed(); }
+    } else if (p === 'bm_stickers' && d && typeof stickers !== 'undefined') {
+      if (!stickers.some(s => s.id === d.id)) {
+        stickers.push(d);
+        localStorage.setItem('bm_stickers', JSON.stringify(stickers));
+        if (typeof renderStickers === 'function') renderStickers();
+      }
+    } else if (p === 'bm_shared_theme' && d && typeof applySharedThemeObject === 'function') {
+      applySharedThemeObject(d);
+    } else if (p === 'bm_call_signal' && d && meId && d.fromId !== meId && (Date.now() - d.ts < 15000)) {
+      if (d.type === 'ring' && typeof callState !== 'undefined' && callState === 'idle') triggerIncomingRing(d.fromName || 'User');
+      else if (d.type === 'accept' && typeof callState !== 'undefined' && callState === 'ringing_out') { sfx.callAccepted(); enterConnectedState('Connected'); }
+      else if (d.type === 'reject' && typeof callState !== 'undefined' && callState !== 'idle') rejectOrEndCall();
+    } else if (p.startsWith('bm_arena/') && d && typeof others !== 'undefined' && meId && d.id !== meId) {
+      others[d.id] = d;
+    } else if (p.startsWith('bm_shots/') && d && typeof shots !== 'undefined' && meId && d.owner !== meId) {
+      if (!shots.some(s => s.id === d.id)) shots.push(d);
+    } else if (p === 'full_sync' && d) {
+      if (Array.isArray(d.msgs) && typeof messages !== 'undefined') {
+        let chg = false;
+        d.msgs.forEach(m => { if (!messages.some(x => x.id === m.id)) { messages.push(m); chg = true; } });
+        if (chg) { localStorage.setItem('bm_messages', JSON.stringify(messages)); if (typeof renderFeed === 'function') renderFeed(); }
+      }
+      if (Array.isArray(d.stks) && typeof stickers !== 'undefined') {
+        d.stks.forEach(s => { if (!stickers.some(x => x.id === s.id)) stickers.push(s); });
+        localStorage.setItem('bm_stickers', JSON.stringify(stickers));
+        if (typeof renderStickers === 'function') renderStickers();
+      }
+      if (d.theme && typeof applySharedThemeObject === 'function') applySharedThemeObject(d.theme);
+    }
+  }
+
+  window.apiPush = async function(path, data) {
+    const pkt = { path: path, data: data };
+    if (isHost) {
+      broadcastFromHost(pkt, null);
+    } else if (hostConn && hostConn.open) {
+      try { hostConn.send(pkt); } catch (e) {}
+    }
+  };
+
+  function connectAsClient() {
+    isHost = false;
+    const cli = new Peer();
+    cli.on('open', () => {
+      const conn = cli.connect(HUB_ID, { reliable: true });
+      conn.on('open', () => {
+        hostConn = conn;
+        setOnlineBadge('Online (P2P)');
       });
+      conn.on('data', pkt => applyPacket(pkt));
+      conn.on('close', () => { setTimeout(bootMesh, 1500); });
+    });
+    cli.on('error', () => { setTimeout(bootMesh, 2500); });
+  }
 
-      cli.on('message', (topic, buf) => {
-        try {
-          const data = JSON.parse(buf.toString());
-          const sub = topic.replace(ROOM + '/', '');
-          const meId = (typeof profile !== 'undefined' && profile) ? profile.id : '';
+  function bootMesh() {
+    if (typeof Peer === 'undefined') { setTimeout(bootMesh, 500); return; }
+    if (hubPeer && !hubPeer.destroyed) { try { hubPeer.destroy(); } catch (e) {} }
 
-          if (sub === 'bm_chat' && typeof messages !== 'undefined') {
-            if (!messages.some(m => m.id === data.id)) {
-              messages.push(data);
-              localStorage.setItem('bm_messages', JSON.stringify(messages));
-              if (typeof renderFeed === 'function') renderFeed();
-              if (meId && data.uid !== meId) {
-                if (typeof sfx !== 'undefined') sfx.receive();
-                if (typeof bm !== 'undefined' && typeof bm.onReceive === 'function') bm.onReceive(data);
-              }
+    hubPeer = new Peer(HUB_ID);
+    hubPeer.on('open', () => {
+      isHost = true;
+      setOnlineBadge('Online (Host)');
+      hubPeer.on('connection', conn => {
+        clientConns.push(conn);
+        conn.on('open', () => {
+          conn.send({
+            path: 'full_sync',
+            data: {
+              msgs: (typeof messages !== 'undefined' ? messages.slice(-50) : []),
+              stks: (typeof stickers !== 'undefined' ? stickers : []),
+              theme: (typeof sharedTheme !== 'undefined' ? sharedTheme : null)
             }
-          } else if (sub === 'bm_stickers' && typeof stickers !== 'undefined') {
-            if (!stickers.some(s => s.id === data.id)) {
-              stickers.push(data);
-              localStorage.setItem('bm_stickers', JSON.stringify(stickers));
-              if (typeof renderStickers === 'function') renderStickers();
-            }
-          } else if (sub === 'bm_shared_theme' && typeof applySharedThemeObject === 'function') {
-            if (data.ts && (!window.sharedTheme || data.ts !== sharedTheme.ts)) applySharedThemeObject(data);
-          } else if (sub === 'bm_call_signal' && meId && data.fromId !== meId && (Date.now() - data.ts < 15000)) {
-            if (data.type === 'ring' && typeof callState !== 'undefined' && callState === 'idle') triggerIncomingRing(data.fromName || 'Собеседник');
-            else if (data.type === 'accept' && typeof callState !== 'undefined' && callState === 'ringing_out') { sfx.callAccepted(); enterConnectedState((data.fromName || 'Собеседник') + ' принял(а) вызов'); }
-            else if (data.type === 'reject' && typeof callState !== 'undefined' && callState !== 'idle') rejectOrEndCall();
-          } else if (sub.startsWith('bm_arena/') && typeof others !== 'undefined' && meId && data.id !== meId) {
-            others[data.id] = data;
-          } else if (sub.startsWith('bm_shots/') && typeof shots !== 'undefined' && meId && data.owner !== meId) {
-            if (!shots.some(s => s.id === data.id)) shots.push(data);
-          } else if (sub === 'reset') {
-            localStorage.removeItem('bm_messages');
-            location.reload();
-          } else if (sub === 'sync_req' && meId && data.from !== meId) {
-            pub('sync_dump', { to: data.from, msgs: (typeof messages !== 'undefined' ? messages.slice(-25) : []), theme: (typeof sharedTheme !== 'undefined' ? sharedTheme : null) });
-          } else if (sub === 'sync_dump' && meId && data.to === meId) {
-            let upd = false;
-            (data.msgs || []).forEach(m => { if (!messages.some(x => x.id === m.id)) { messages.push(m); upd = true; } });
-            if (upd) { localStorage.setItem('bm_messages', JSON.stringify(messages)); if (typeof renderFeed === 'function') renderFeed(); }
-            if (data.theme && typeof applySharedThemeObject === 'function') applySharedThemeObject(data.theme);
-          }
-        } catch (e) {}
+          });
+        });
+        conn.on('data', pkt => {
+          applyPacket(pkt);
+          broadcastFromHost(pkt, conn);
+        });
       });
     });
-  };
-  document.head.appendChild(s);
+
+    hubPeer.on('error', err => {
+      if (err && err.type === 'unavailable-id') {
+        connectAsClient();
+      } else {
+        setTimeout(bootMesh, 3000);
+      }
+    });
+  }
+
+  bootMesh();
 })();
 </script>
+</body>
+</html>
