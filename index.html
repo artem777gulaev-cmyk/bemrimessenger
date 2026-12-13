@@ -961,32 +961,17 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
-<!-- === SMART HUMAN-LIKE BOT + SERVERLESS P2P + REACTIONS + BAN === -->
+
 <style>
   .msg-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-  .mini-act-btn {
-    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
-    color: var(--text-secondary); font-size: 11px; padding: 2px 7px; border-radius: 6px; cursor: pointer;
-  }
+  .mini-act-btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: var(--text-secondary); font-size: 11px; padding: 2px 7px; border-radius: 6px; cursor: pointer; }
   .mini-act-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
-  .mini-act-btn.warn:hover { background: rgba(229, 72, 77, 0.25); color: #ff8589; border-color: rgba(229, 72, 77, 0.5); }
-  .react-pill {
-    background: rgba(79, 140, 255, 0.18); border: 1px solid rgba(79, 140, 255, 0.45);
-    color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 99px; cursor: pointer;
-  }
-  .react-picker-pop {
-    display: inline-flex; gap: 4px; background: #171a21; border: 1px solid var(--accent);
-    padding: 4px 8px; border-radius: 99px; margin-top: 4px;
-  }
+  .mini-act-btn.warn:hover { background: rgba(229, 72, 77, 0.25); color: #ff8589; }
+  .react-pill { background: rgba(79, 140, 255, 0.18); border: 1px solid rgba(79, 140, 255, 0.45); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 99px; cursor: pointer; }
+  .react-picker-pop { display: inline-flex; gap: 4px; background: #171a21; border: 1px solid var(--accent); padding: 4px 8px; border-radius: 99px; margin-top: 4px; }
   .react-picker-pop span { cursor: pointer; font-size: 15px; }
-  #banLockScreen {
-    position: fixed; inset: 0; background: rgba(8, 10, 14, 0.97); z-index: 95000;
-    display: none; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; padding: 24px;
-  }
-  .typing-indicator {
-    font-size: 12px; color: var(--accent); padding: 4px 18px; display: none; font-style: italic;
-  }
+  #banLockScreen { position: fixed; inset: 0; background: rgba(8, 10, 14, 0.97); z-index: 95000; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  .typing-indicator { font-size: 12px; color: var(--accent); padding: 4px 18px; display: none; font-style: italic; }
 </style>
 
 <div id="banLockScreen">
@@ -996,64 +981,31 @@ window.addEventListener('DOMContentLoaded', () => {
   <div id="banTimerText" style="font-size:22px; font-weight:800; color:#ffd43b; font-family:Consolas, monospace;">Осталось: 00:00:00</div>
 </div>
 
-<div class="overlay" id="directManualModal">
-  <div class="dialog" style="max-width:520px;">
-    <div class="dialog-title">Прямая связь БЕЗ серверов (100% ПК и Телефон)</div>
-    <div class="dialog-sub">Работает даже если облачные серверы заблокированы провайдером:</div>
-    <div style="background:#0d1017; border:1px solid var(--border-color); border-radius:10px; padding:12px; margin-bottom:10px;">
-      <div style="font-size:12px; color:#4f8cff; font-weight:700; margin-bottom:5px;">ШАГ 1 (Кто создаёт):</div>
-      <button type="button" class="btn btn-accent" style="width:100%; justify-content:center;" onclick="manualP2P.createOffer()">1. Создать код-приглашение и скопировать</button>
-      <textarea id="manualOutBox" rows="2" readonly placeholder="Тут появится твой код..." style="margin-top:6px; font-size:11px;"></textarea>
-    </div>
-    <div style="background:#0d1017; border:1px solid var(--border-color); border-radius:10px; padding:12px; margin-bottom:10px;">
-      <div style="font-size:12px; color:#30a46c; font-weight:700; margin-bottom:5px;">ШАГ 2 (Вставь код от друга):</div>
-      <textarea id="manualInBox" rows="2" placeholder="Вставь сюда код, который прислал друг..." style="font-size:11px;"></textarea>
-      <button type="button" class="btn btn-success" style="width:100%; justify-content:center; margin-top:6px;" onclick="manualP2P.applyRemoteCode()">2. Подключиться / Применить код друга</button>
-    </div>
-    <button type="button" class="btn" style="width:100%; justify-content:center;" onclick="closeModal('directManualModal')">Закрыть</button>
-  </div>
-</div>
-
 <div class="overlay" id="banJudgeModal">
   <div class="dialog">
     <div class="dialog-title">Модерация: бан участника</div>
-    <div class="dialog-sub" id="banTargetLabel">На участника накопилось 3+ жалоб. Выбери срок (до 3 часов):</div>
-    <div class="field">
-      <label>Срок блокировки:</label>
-      <select id="banDurationSelect">
-        <option value="5">5 минут</option>
-        <option value="30">30 минут</option>
-        <option value="60">1 час</option>
-        <option value="180" selected>3 часа (максимум)</option>
-      </select>
-    </div>
-    <div class="field">
-      <label>Причина:</label>
-      <input type="text" id="banReasonInput" value="Многочисленные жалобы участников" maxlength="60">
-    </div>
-    <div style="display:flex; gap:8px;">
-      <button type="button" class="btn btn-danger" style="flex:1; justify-content:center;" onclick="confirmIssueBan()">Заблокировать</button>
-      <button type="button" class="btn" onclick="closeModal('banJudgeModal')">Отмена</button>
-    </div>
+    <div class="dialog-sub" id="banTargetLabel">Выбери срок (до 3 часов):</div>
+    <div class="field"><label>Срок:</label><select id="banDurationSelect"><option value="5">5 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="180" selected>3 часа</option></select></div>
+    <div class="field"><label>Причина:</label><input type="text" id="banReasonInput" value="Многочисленные жалобы" maxlength="60"></div>
+    <div style="display:flex; gap:8px;"><button type="button" class="btn btn-danger" style="flex:1; justify-content:center;" onclick="confirmIssueBan()">Заблокировать</button><button type="button" class="btn" onclick="closeModal('banJudgeModal')">Отмена</button></div>
   </div>
 </div>
 
 <div class="overlay" id="smartBotModal">
   <div class="dialog">
-    <div class="dialog-title">Умный друг-бот (общается со всеми!)</div>
-    <div class="dialog-sub" id="botBioText">Бот работает всегда (и когда ты один, и когда в чате 2, 3 или больше друзей — обращается к каждому по нику!).</div>
+    <div class="dialog-title">Умный друг-бот</div>
+    <div class="dialog-sub" id="botBioText">Бот общается со всеми по никам, исправляет свои опечатки, извиняется, рисует и оценивает фото!</div>
     <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
       <button type="button" class="btn btn-accent" style="justify-content:center;" onclick="smartBot.toggle()">Включить / Выключить бота</button>
       Сменить имя и аватарку бота</button>
       <button type="button" class="btn" style="justify-content:center;" onclick="smartBot.drawSomething()">Попросить бота нарисовать картинку</button>
-      <button type="button" class="btn btn-danger" style="justify-content:center;" onclick="smartBot.goCrazy()">Режим «Сойти с ума и побаловаться!»</button>
+      <button type="button" class="btn btn-danger" style="justify-content:center;" onclick="smartBot.goCrazy()">Режим «Сойти с ума!»</button>
     </div>
     <button type="button" class="btn" style="width:100%; justify-content:center;" onclick="closeModal('smartBotModal')">Закрыть</button>
   </div>
 </div>
 <script>
 (function() {
-  // Добавляем кнопку бота в шапку и индикатор печати
   const tb = document.querySelector('.toolbar');
   if (tb && !document.getElementById('btnSmartBot')) {
     const b = document.createElement('button');
@@ -1068,162 +1020,54 @@ window.addEventListener('DOMContentLoaded', () => {
     comp.parentNode.insertBefore(t, comp);
   }
 
-  // Кнопка прямой связи без серверов в окне комнаты
-  const roomDlg = document.querySelector('#friendRoomModal .dialog');
-  if (roomDlg && !document.getElementById('btnOpenManualP2P')) {
-    const b = document.createElement('button');
-    b.id = 'btnOpenManualP2P'; b.type = 'button'; b.className = 'btn btn-accent';
-    b.style.cssText = 'width:100%; justify-content:center; margin-bottom:8px; background:#7c3aed; border-color:#7c3aed;';
-    b.textContent = 'Связь БЕЗ серверов (100% работает на ПК и телефоне)';
-    b.onclick = () => { closeModal('friendRoomModal'); openModal('directManualModal'); };
-    roomDlg.insertBefore(b, roomDlg.lastElementChild);
-  }
+  // === 1. АВТОМАТИЧЕСКАЯ СЕТЬ МЕЖДУ УСТРОЙСТВАМИ ЧЕРЕЗ HTTP (NTFY.SH + BROADCAST) ===
+  const TOPIC = 'bemrimessenger_artem777_live_room';
+  const NTFY_URL = ['https:/', 'ntfy.sh', TOPIC].join('/');
+  const clientUid = 'cli_' + Math.random().toString(36).slice(2, 9);
+  let lastPollTs = Math.floor(Date.now() / 1000) - 30;
+  let seenPktIds = new Set();
 
-  // === 1. ПОЧИНЕННЫЕ СЕРВЕРЫ (МУЛЬТИ-ХОСТ PEERJS + ЧИСТЫЙ WEBRTC БЕЗ СЕРВЕРОВ) ===
-  const FIXED_PEER_CFG = {
-    host: 'https://peerjs.com',
-    port: 443,
-    path: '/',
-    secure: true,
-    config: {
-      iceServers: [
-        { urls: 'stun:' + 'https://google.com' },
-        { urls: 'stun:' + 'https://google.com' },
-        { urls: 'stun:' + 'stun.ekiga.net' }
-      ]
-    }
+  const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('bemri_local_bus') : null;
+  if (bc) bc.onmessage = ev => { if (ev.data) routeIncomingPkt(ev.data); };
+
+  window.sendNetPacket = function(pkt) {
+    if (!pkt) return;
+    const envelope = { pid: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), from: clientUid, pkt: pkt };
+    seenPktIds.add(envelope.pid);
+    if (bc) try { bc.postMessage(envelope); } catch (e) {}
+    fetch(NTFY_URL, { method: 'POST', body: JSON.stringify(envelope) }).catch(() => {});
   };
 
-  window.createFriendRoom = function() {
-    if (typeof Peer === 'undefined') return alert('Подожди 2 секунды, библиотека связи загружается...');
-    if (roomPeer) try { roomPeer.destroy(); } catch (e) {}
-    activeRoomCode = String(Math.floor(1000 + Math.random() * 9000));
-    const box = document.getElementById('myRoomCodeBox');
-    box.style.display = 'block';
-    box.textContent = 'Код комнаты: ' + activeRoomCode + ' (ждём друзей...)';
-    document.getElementById('btnCopyInvite').style.display = 'inline-flex';
-    setNetStatus('Комната ' + activeRoomCode, false);
-
-    roomPeer = new Peer('bemri_room_' + activeRoomCode, FIXED_PEER_CFG);
-    roomPeer.on('open', () => { if (typeof sfx !== 'undefined') sfx.sticker(); });
-    roomPeer.on('connection', c => bindFriendConn(c));
-    roomPeer.on('call', incoming => { if (myStream) { incoming.answer(myStream); bindAudio(incoming); } });
-    roomPeer.on('error', err => {
-      box.textContent = 'Облако заблокировано (' + err.type + ') — нажми фиолетовую кнопку «Связь БЕЗ серверов» ниже!';
-    });
-  };
-
-  window.joinFriendRoom = function(autoCode) {
-    if (typeof Peer === 'undefined') return alert('Подожди 2 секунды, библиотека связи загружается...');
-    const code = String(autoCode || document.getElementById('joinCodeInput').value || '').trim().replace(/\D/g, '');
-    const st = document.getElementById('joinStatusText');
-    if (code.length < 4) { st.textContent = 'Введи 4 цифры кода комнаты!'; return; }
-    if (roomPeer) try { roomPeer.destroy(); } catch (e) {}
-    st.textContent = 'Подключаемся к комнате ' + code + '...';
-    setNetStatus('Вход в ' + code + '...', false);
-
-    roomPeer = new Peer(FIXED_PEER_CFG);
-    roomPeer.on('open', () => {
-      const c = roomPeer.connect('bemri_room_' + code, { reliable: true });
-      bindFriendConn(c);
-      setTimeout(() => { if (!c.open) st.textContent = 'Если облако режет провайдер — жми фиолетовую кнопку «Связь БЕЗ серверов» ниже!'; }, 4500);
-    });
-    roomPeer.on('call', incoming => { if (myStream) { incoming.answer(myStream); bindAudio(incoming); } });
-    roomPeer.on('error', err => { st.textContent = 'Ошибка (' + err.type + ') — используй фиолетовую кнопку «Связь БЕЗ серверов»!'; });
-  };
-
-  // Прямой WebRTC без серверов (работает везде на ПК и телефонах)
-  let rtcChannels = [];
-  let pendingPc = null;
-  const rtcCfg = { iceServers: [{ urls: 'stun:' + 'https://google.com' }, { urls: 'stun:' + 'https://google.com' }] };
-
-  function attachDirectChannel(ch) {
-    ch.onopen = () => {
-      if (!rtcChannels.includes(ch)) rtcChannels.push(ch);
-      setNetStatus('В сети (Участников: ' + (rtcChannels.length + friendConns.length + 1) + ')', true);
-      if (typeof sfx !== 'undefined') sfx.callAccepted();
-      closeModal('directManualModal');
-      closeModal('friendRoomModal');
-    };
-    ch.onmessage = ev => {
-      try {
-        const pkt = JSON.parse(ev.data);
-        // Ретрансляция остальным подключённым участникам
-        rtcChannels.forEach(otherCh => { if (otherCh !== ch && otherCh.readyState === 'open') otherCh.send(ev.data); });
-        handleNetPacket(pkt, null);
-      } catch (e) {}
-    };
-    ch.onclose = () => {
-      rtcChannels = rtcChannels.filter(x => x !== ch);
-      const total = rtcChannels.length + friendConns.length;
-      setNetStatus(total > 0 ? 'В сети (' + (total + 1) + ')' : 'Ожидание...', total > 0);
-    };
-  }
-
-  const origSendNet = window.sendNetPacket;
-  window.sendNetPacket = function(pkt, skipConn) {
-    if (typeof origSendNet === 'function') origSendNet(pkt, skipConn);
-    const raw = JSON.stringify(pkt);
-    rtcChannels = rtcChannels.filter(c => c && c.readyState === 'open');
-    rtcChannels.forEach(c => { try { c.send(raw); } catch (e) {} });
-  };
-
-  window.manualP2P = {
-    createOffer: async () => {
-      pendingPc = new RTCPeerConnection(rtcCfg);
-      const ch = pendingPc.createDataChannel('bemri_mesh');
-      attachDirectChannel(ch);
-      const offer = await pendingPc.createOffer();
-      await pendingPc.setLocalDescription(offer);
-      document.getElementById('manualOutBox').value = 'Сборка маршрута (2 сек)...';
-      await new Promise(res => {
-        if (pendingPc.iceGatheringState === 'complete') res();
-        else pendingPc.onicegatheringstatechange = () => { if (pendingPc.iceGatheringState === 'complete') res(); };
-        setTimeout(res, 2200);
-      });
-      const code = btoa(unescape(encodeURIComponent(JSON.stringify(pendingPc.localDescription))));
-      document.getElementById('manualOutBox').value = code;
-      navigator.clipboard.writeText(code).catch(() => {});
-      alert('Код скопирован! Отправь его другу в любой чат.');
-    },
-    applyRemoteCode: async () => {
-      const raw = document.getElementById('manualInBox').value.trim();
-      if (!raw) return alert('Вставь код от друга!');
-      try {
-        const desc = JSON.parse(decodeURIComponent(escape(atob(raw))));
-        if (desc.type === 'offer') {
-          const pc = new RTCPeerConnection(rtcCfg);
-          pc.ondatachannel = ev => attachDirectChannel(ev.channel);
-          await pc.setRemoteDescription(desc);
-          const ans = await pc.createAnswer();
-          await pc.setLocalDescription(ans);
-          document.getElementById('manualOutBox').value = 'Создание ответа...';
-          await new Promise(res => {
-            if (pc.iceGatheringState === 'complete') res();
-            else pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') res(); };
-            setTimeout(res, 2200);
-          });
-          const ansCode = btoa(unescape(encodeURIComponent(JSON.stringify(pc.localDescription))));
-          document.getElementById('manualOutBox').value = ansCode;
-          navigator.clipboard.writeText(ansCode).catch(() => {});
-          alert('Ответный код скопирован! Кинь его обратно другу — когда он нажмёт Подключиться, вы в одной сети!');
-        } else if (desc.type === 'answer' && pendingPc) {
-          await pendingPc.setRemoteDescription(desc);
-          pendingPc = null;
-        }
-      } catch (e) {
-        alert('Ошибка кода! Убедись, что скопировал весь код без пробелов.');
+  async function pollCloudRoom() {
+    try {
+      const r = await fetch(NTFY_URL + '/json?poll=1&since=' + lastPollTs);
+      if (r.ok) {
+        if (typeof setNetStatus === 'function') setNetStatus('Сеть Online (Авто)', true);
+        const txt = await r.text();
+        txt.split('\n').forEach(line => {
+          if (!line.trim()) return;
+          try {
+            const row = JSON.parse(line);
+            if (row.time && row.time >= lastPollTs) lastPollTs = row.time;
+            if (row.message) {
+              const env = JSON.parse(row.message);
+              routeIncomingPkt(env);
+            }
+          } catch (e) {}
+        });
       }
-    }
-  };
+    } catch (e) {}
+  }
+  setInterval(pollCloudRoom, 1800);
+  pollCloudRoom();
 
-  // Синхронная JS-консоль на всех участников
+  // Синхронная JS-консоль на всех в чате
   const conDrawer = document.getElementById('consoleDrawer');
   if (conDrawer && !document.getElementById('syncJsLabel')) {
     const bar = document.createElement('label');
     bar.id = 'syncJsLabel';
     bar.style.cssText = 'padding:6px 12px; font-size:12px; color:#4f8cff; background:#13161c; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:6px; cursor:pointer;';
-    bar.innerHTML = '<input type="checkbox" id="chkSyncJs" checked> Выполнять мой JS-код у всех в комнате';
+    bar.innerHTML = '<input type="checkbox" id="chkSyncJs" checked> Выполнять мой JS-код у всех в чате';
     conDrawer.insertBefore(bar, conDrawer.children[1]);
   }
   window.runConsoleCode = function() {
@@ -1237,90 +1081,57 @@ window.addEventListener('DOMContentLoaded', () => {
       if (typeof triggerErrorRecovery === 'function') triggerErrorRecovery(e.message, false);
     }
   };
-  // === 2. СИСТЕМА ЖАЛОБ И БАНА ДО 3 ЧАСОВ ===
+  // === 2. ЖАЛОБЫ И БАН ДО 3 ЧАСОВ ===
   let reportsMap = JSON.parse(localStorage.getItem('bm_reports') || '{}');
-  let pendingBanUid = null;
-  let pendingBanName = '';
+  let pendingBanUid = null, pendingBanName = '';
 
   function checkMyBanStatus() {
     const banUntil = parseInt(localStorage.getItem('bm_ban_until') || '0', 10);
-    const reason = localStorage.getItem('bm_ban_reason') || 'Нарушение правил чата';
     const scr = document.getElementById('banLockScreen');
     if (banUntil > Date.now()) {
       scr.style.display = 'flex';
-      document.getElementById('banReasonText').textContent = 'Причина: ' + reason;
-      const leftSec = Math.ceil((banUntil - Date.now()) / 1000);
-      const hh = String(Math.floor(leftSec / 3600)).padStart(2, '0');
-      const mm = String(Math.floor((leftSec % 3600) / 60)).padStart(2, '0');
-      const ss = String(leftSec % 60).padStart(2, '0');
-      document.getElementById('banTimerText').textContent = `Осталось до разбана: ${hh}:${mm}:${ss}`;
-    } else if (banUntil > 0) {
-      localStorage.removeItem('bm_ban_until');
-      scr.style.display = 'none';
-    }
+      document.getElementById('banReasonText').textContent = 'Причина: ' + (localStorage.getItem('bm_ban_reason') || 'Жалобы');
+      const s = Math.ceil((banUntil - Date.now()) / 1000);
+      document.getElementById('banTimerText').textContent = `Осталось: ${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+    } else if (banUntil > 0) { localStorage.removeItem('bm_ban_until'); scr.style.display = 'none'; }
   }
   setInterval(checkMyBanStatus, 1000);
-  checkMyBanStatus();
 
-  window.reportUser = function(targetUid, targetName) {
-    if (!profile) return;
-    if (targetUid === profile.id) return alert('Нельзя пожаловаться на самого себя!');
-    if (!reportsMap[targetUid]) reportsMap[targetUid] = [];
-    reportsMap[targetUid].push(profile.id + '_' + Date.now());
+  window.reportUser = function(uid, name) {
+    if (!profile || uid === profile.id) return;
+    if (!reportsMap[uid]) reportsMap[uid] = [];
+    reportsMap[uid].push(profile.id);
     localStorage.setItem('bm_reports', JSON.stringify(reportsMap));
-    if (typeof sfx !== 'undefined') sfx.click();
-    sendNetPacket({ path: 'bm_report_user', data: { targetUid, targetName, count: reportsMap[targetUid].length } });
     renderFeed();
-
-    if (reportsMap[targetUid].length >= 3) {
-      pendingBanUid = targetUid;
-      pendingBanName = targetName;
-      document.getElementById('banTargetLabel').textContent = `На участника «${targetName}» накопилось ${reportsMap[targetUid].length} жалоб! Вы можете заблокировать его (до 3 часов):`;
+    if (reportsMap[uid].length >= 3) {
+      pendingBanUid = uid; pendingBanName = name;
+      document.getElementById('banTargetLabel').textContent = `На «${name}» 3+ жалоб! Выбери срок бана (до 3 часов):`;
       openModal('banJudgeModal');
-    } else {
-      alert(`Жалоба на «${targetName}» отправлена (${reportsMap[targetUid].length} из 3 для блокировки).`);
-    }
+    } else alert(`Жалоба на «${name}» учтена (${reportsMap[uid].length}/3).`);
   };
-
-  window.openBanJudge = function(uid, name) {
-    pendingBanUid = uid;
-    pendingBanName = name;
-    document.getElementById('banTargetLabel').textContent = `Заблокировать участника «${name}» (жалоб: ${(reportsMap[uid] || []).length}):`;
-    openModal('banJudgeModal');
-  };
-
+  window.openBanJudge = function(uid, name) { pendingBanUid = uid; pendingBanName = name; openModal('banJudgeModal'); };
   window.confirmIssueBan = function() {
     if (!pendingBanUid) return;
-    const mins = Math.min(180, Math.max(1, parseInt(document.getElementById('banDurationSelect').value, 10) || 60));
+    const mins = Math.min(180, parseInt(document.getElementById('banDurationSelect').value, 10) || 60);
     const reason = document.getElementById('banReasonInput').value.trim() || 'Жалобы участников';
-    const until = Date.now() + mins * 60 * 1000;
-
-    sendNetPacket({ path: 'bm_ban_user', data: { targetUid: pendingBanUid, targetName: pendingBanName, until: until, reason: reason } });
-    dispatchMessage({ type: 'text', text: `🔨 Участник «${pendingBanName}» заблокирован на ${mins} мин. Причина: ${reason}` });
-    reportsMap[pendingBanUid] = [];
-    localStorage.setItem('bm_reports', JSON.stringify(reportsMap));
-    closeModal('banJudgeModal');
-    renderFeed();
+    sendNetPacket({ path: 'bm_ban_user', data: { targetUid: pendingBanUid, until: Date.now() + mins * 60000, reason: reason } });
+    dispatchMessage({ type: 'text', text: `🔨 Участник «${pendingBanName}» забанен на ${mins} мин. (${reason})` });
+    reportsMap[pendingBanUid] = []; localStorage.setItem('bm_reports', JSON.stringify(reportsMap));
+    closeModal('banJudgeModal'); renderFeed();
   };
 
-  // === 3. СТИКЕРЫ-РЕАКЦИИ НА ФОТО И СООБЩЕНИЯ ===
+  // === 3. РЕАКЦИИ-СТИКЕРЫ НА ФОТО И СООБЩЕНИЯ ===
   const QUICK_REACTIONS = ['👍', '❤️', '🔥', '😂', '👎', '💀'];
   let openPickerMsgId = null;
-
-  window.toggleReactPicker = function(msgId) {
-    openPickerMsgId = (openPickerMsgId === msgId) ? null : msgId;
-    renderFeed();
-  };
-
-  window.addStickerReaction = function(msgId, emoji) {
+  window.toggleReactPicker = id => { openPickerMsgId = (openPickerMsgId === id) ? null : id; renderFeed(); };
+  window.addStickerReaction = (msgId, em) => {
     const m = messages.find(x => x.id === msgId);
     if (!m) return;
     if (!m.reactions) m.reactions = {};
-    m.reactions[emoji] = (m.reactions[emoji] || 0) + 1;
-    openPickerMsgId = null;
-    localStorage.setItem('bm_messages', JSON.stringify(messages));
+    m.reactions[em] = (m.reactions[em] || 0) + 1;
+    openPickerMsgId = null; localStorage.setItem('bm_messages', JSON.stringify(messages));
     if (typeof sfx !== 'undefined') sfx.sticker();
-    sendNetPacket({ path: 'bm_react_msg', data: { msgId: msgId, emoji: emoji } });
+    sendNetPacket({ path: 'bm_react_msg', data: { msgId, emoji: em } });
     renderFeed();
   };
 
@@ -1330,441 +1141,134 @@ window.addEventListener('DOMContentLoaded', () => {
     feed.innerHTML = messages.map(m => {
       const mine = profile && m.uid === profile.id;
       const isBot = m.uid === 'bm_smart_bot';
-      let body = '';
-      if (m.type === 'text') body = `<div>${esc(m.text)}</div>`;
-      else if (m.type === 'photo') body = `<img src="${m.photo}" class="msg-img" onclick="window.open(this.src)">`;
-      else if (m.type === 'sticker' && m.sticker) body = `<img src="${m.sticker.img}" class="msg-stk stk-anim-${m.sticker.id}">`;
-
-      const reactsHtml = m.reactions ? Object.entries(m.reactions).map(([em, cnt]) =>
-        `<span class="react-pill" onclick="addStickerReaction('${m.id}','${em}')">${em} ${cnt}</span>`
-      ).join('') : '';
-
-      const pickerHtml = (openPickerMsgId === m.id) ? `<div class="react-picker-pop">${QUICK_REACTIONS.map(em => `<span onclick="addStickerReaction('${m.id}','${em}')">${em}</span>`).join('')}</div>` : '';
-
-      const repCount = (reportsMap[m.uid] || []).length;
-      const modBtns = (!mine && !isBot) ? `
-        <button type="button" class="mini-act-btn warn" onclick="reportUser('${m.uid}','${esc(m.author)}')">⚠ Жалоба${repCount > 0 ? ' ('+repCount+')' : ''}</button>
-        ${repCount >= 3 ? `<button type="button" class="mini-act-btn warn" onclick="openBanJudge('${m.uid}','${esc(m.author)}')">🔨 Бан</button>` : ''}
-      ` : '';
-
-      return `
-        <div class="msg-item ${mine ? 'mine' : ''}">
-          <img class="msg-ava" src="${m.avatar || FALLBACK_AVA}">
-          <div class="msg-card">
-            <div class="msg-header">
-              <span class="msg-nick" style="color:${m.color}">${esc(m.author)}</span>
-              <span class="msg-meta">${m.time || ''}</span>
-            </div>
-            ${body}
-            <div class="msg-actions">
-              ${reactsHtml}
-              <button type="button" class="mini-act-btn" onclick="toggleReactPicker('${m.id}')">+ Стикер-оценка</button>
-              ${modBtns}
-            </div>
-            ${pickerHtml}
-          </div>
-        </div>
-      `;
+      const body = m.type === 'text' ? `<div>${esc(m.text)}</div>` : m.type === 'photo' ? `<img src="${m.photo}" class="msg-img" onclick="window.open(this.src)">` : (m.type === 'sticker' && m.sticker) ? `<img src="${m.sticker.img}" class="msg-stk stk-anim-${m.sticker.id}">` : '';
+      const reacts = m.reactions ? Object.entries(m.reactions).map(([em, c]) => `<span class="react-pill" onclick="addStickerReaction('${m.id}','${em}')">${em} ${c}</span>`).join('') : '';
+      const picker = openPickerMsgId === m.id ? `<div class="react-picker-pop">${QUICK_REACTIONS.map(em => `<span onclick="addStickerReaction('${m.id}','${em}')">${em}</span>`).join('')}</div>` : '';
+      const rc = (reportsMap[m.uid] || []).length;
+      const mod = (!mine && !isBot) ? `<button type="button" class="mini-act-btn warn" onclick="reportUser('${m.uid}','${esc(m.author)}')">⚠ Жалоба${rc>0?' ('+rc+')':''}</button>${rc>=3?`<button type="button" class="mini-act-btn warn" onclick="openBanJudge('${m.uid}','${esc(m.author)}')">🔨 Бан</button>`:''}` : '';
+      return `<div class="msg-item ${mine?'mine':''}"><img class="msg-ava" src="${m.avatar||FALLBACK_AVA}"><div class="msg-card"><div class="msg-header"><span class="msg-nick" style="color:${m.color}">${esc(m.author)}</span><span class="msg-meta">${m.time||''}</span></div>${body}<div class="msg-actions">${reacts}<button type="button" class="mini-act-btn" onclick="toggleReactPicker('${m.id}')">+ Стикер-оценка</button>${mod}</div>${picker}</div></div>`;
     }).join('');
     feed.scrollTop = feed.scrollHeight;
   };
-  // === 4. УМНЫЙ ЖИВОЙ БОТ (ОБЩАЕТСЯ СО ВСЕМИ УЧАСТНИКАМИ ПО НИКАМ И САМ ИСПРАВЛЯЕТ ОПЕЧАТКИ) ===
-  const BOT_NAMES = ['Макс_Вайб', 'Соня_Луна', 'Тёма_Кот', 'Кира_Неон', 'Дэн_Бемри', 'Алиса_Пиксель', 'Ник_Космос', 'Лера_Чай', 'Влад_Ретро', 'Мия_Стар', 'Арт_Фокс', 'Лиза_Скай'];
-  const BOT_COLORS = ['#ff6b6b', '#51cf66', '#fcc419', '#cc5de8', '#22b8cf', '#ff922b', '#94d82d'];
-  let usedPhrases = [];
-  let knownParticipants = {}; // { uid: nickName } — запоминает всех участников в чате!
+  // === 4. УМНЫЙ ЖИВОЙ БОТ (ОБЩАЕТСЯ СО ВСЕМИ ПО НИКАМ + САМ ИСПРАВЛЯЕТ ОПЕЧАТКИ) ===
+  const BOT_NAMES = ['Макс_Вайб', 'Соня_Луна', 'Тёма_Кот', 'Кира_Неон', 'Дэн_Бемри', 'Алиса_Пиксель', 'Ник_Космос', 'Лера_Чай'];
+  const BOT_COLORS = ['#ff6b6b', '#51cf66', '#fcc419', '#cc5de8', '#22b8cf', '#ff922b'];
+  let usedPhrases = [], knownUsers = {}, lastActiveTs = Date.now(), idleWarned = false;
 
   function pickUnique(arr) {
-    const avail = arr.filter(x => !usedPhrases.includes(x));
-    const pool = avail.length > 0 ? avail : arr;
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
-    usedPhrases.push(chosen);
-    if (usedPhrases.length > 25) usedPhrases.shift();
-    return chosen;
+    const p = arr.filter(x => !usedPhrases.includes(x));
+    const res = (p.length ? p : arr)[Math.floor(Math.random() * (p.length || arr.length))];
+    usedPhrases.push(res); if (usedPhrases.length > 20) usedPhrases.shift();
+    return res;
+  }
+  function makeBotAva(l, bg) {
+    const ns = 'http://' + 'www.w3.org/2000/svg';
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns='${ns}' width='100' height='100'><rect width='100' height='100' rx='50' fill='${bg}'/><circle cx='35' cy='42' r='6' fill='#fff'/><circle cx='65' cy='42' r='6' fill='#fff'/><path d='M32 64 Q50 78 68 64' stroke='#fff' stroke-width='5' fill='none' stroke-linecap='round'/><text x='50' y='24' font-size='16' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='#fff'>${l}</text></svg>`);
+  }
+  let botState = JSON.parse(localStorage.getItem('bm_smart_bot') || 'null') || (() => {
+    const n = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)], c = BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)];
+    const st = { enabled: true, name: n, color: c, avatar: makeBotAva(n[0], c), sulking: false };
+    localStorage.setItem('bm_smart_bot', JSON.stringify(st)); return st;
+  })();
+
+  function makeTypo(txt) {
+    if (Math.random() > 0.4 || txt.length < 7) return { txt, typo: false };
+    const w = txt.split(' '), idx = w.findIndex(x => x.replace(/[^а-яА-Яa-zA-Z]/g, '').length >= 4);
+    if (idx === -1) return { txt, typo: false };
+    const word = w[idx], p = 1 + Math.floor(Math.random() * (word.length - 2));
+    w[idx] = word.slice(0, p) + word[p + 1] + word[p] + word.slice(p + 2);
+    return { txt: w.join(' '), typo: w.join(' ') !== txt };
   }
 
-  function makeBotAvatar(letter, bg) {
-    const ns = "http://" + "www.w3.org/2000/svg";
-    return "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='${ns}' width='100' height='100'><rect width='100' height='100' rx='50' fill='${bg}'/><circle cx='35' cy='42' r='6' fill='#fff'/><circle cx='65' cy='42' r='6' fill='#fff'/><path d='M32 64 Q50 78 68 64' stroke='#fff' stroke-width='5' fill='none' stroke-linecap='round'/><text x='50' y='24' font-size='16' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='#fff'>${letter}</text></svg>`);
+  function pushBotMsg(text) {
+    const msg = { id: 'm_bot_' + Date.now() + Math.random(), uid: 'bm_smart_bot', author: botState.name, color: botState.color, avatar: botState.avatar, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), type: 'text', text };
+    messages.push(msg); localStorage.setItem('bm_messages', JSON.stringify(messages));
+    if (typeof sfx !== 'undefined') sfx.receive(); renderFeed();
+    sendNetPacket({ path: 'bm_chat', data: msg });
   }
 
-  function makeHumanTypo(text) {
-    if (Math.random() > 0.42 || text.length < 7) return { text: text, hasTypo: false };
-    const words = text.split(' ');
-    const candidates = words.map((w, i) => ({ w, i })).filter(o => o.w.replace(/[^а-яА-Яa-zA-Z]/g, '').length >= 4);
-    if (candidates.length === 0) return { text: text, hasTypo: false };
-    const pick = candidates[Math.floor(Math.random() * candidates.length)];
-    const w = pick.w;
-    const pos = 1 + Math.floor(Math.random() * (w.length - 2));
-    const r = Math.random();
-    let broken = w;
-    if (r < 0.45) broken = w.slice(0, pos) + w[pos + 1] + w[pos] + w.slice(pos + 2);
-    else if (r < 0.78) broken = w.slice(0, pos) + w[pos] + w[pos] + w.slice(pos + 1);
-    else broken = w.slice(0, pos) + w.slice(pos + 1);
-    if (broken === w) return { text: text, hasTypo: false };
-    words[pick.i] = broken;
-    return { text: words.join(' '), hasTypo: true };
-  }
-
-  let botState = JSON.parse(localStorage.getItem('bm_smart_bot') || 'null');
-  if (!botState) {
-    const n = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
-    const c = BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)];
-    botState = { enabled: true, name: n, color: c, avatar: makeBotAvatar(n[0], c), sulking: false };
-    localStorage.setItem('bm_smart_bot', JSON.stringify(botState));
-  }
-
-  let lastUserActiveTs = Date.now();
-  let idleWarned = false;
-
-  function updateBotUi() {
-    const btn = document.getElementById('btnSmartBot');
-    if (btn) btn.textContent = botState.enabled ? `Бот: ${botState.name}` : 'Бот: Выкл';
-    const bio = document.getElementById('botBioText');
-    if (bio) bio.textContent = `Сейчас с вами в чате ${botState.name}. Он общается со всеми участниками по никам, умеет поддерживать, исправлять свои опечатки, извиняться, рисовать и оценивать фото!`;
-  }
-
-  function showBotTyping(show) {
-    const line = document.getElementById('botTypingLine');
-    if (!line) return;
-    line.style.display = show ? 'block' : 'none';
-    line.textContent = `${botState.name} печатает...`;
-  }
-
-  function pushBotBubble(text, broadcastToRoom) {
-    const msg = {
-      id: 'm_bot_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-      uid: 'bm_smart_bot',
-      author: botState.name,
-      color: botState.color,
-      avatar: botState.avatar,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      type: 'text',
-      text: text
-    };
-    messages.push(msg);
-    localStorage.setItem('bm_messages', JSON.stringify(messages));
-    if (typeof sfx !== 'undefined') sfx.receive();
-    renderFeed();
-    if (broadcastToRoom) sendNetPacket({ path: 'bm_chat', data: msg });
-  }
-
-  function botSpeak(cleanText, skipTypo = false, broadcastToRoom = true) {
+  function botSpeak(cleanText, noTypo = false) {
     if (!botState.enabled) return;
-    showBotTyping(true);
-    const res = skipTypo ? { text: cleanText, hasTypo: false } : makeHumanTypo(cleanText);
-    const delay = Math.min(2100, 550 + res.text.length * 24);
-
+    const line = document.getElementById('botTypingLine');
+    if (line) { line.style.display = 'block'; line.textContent = botState.name + ' печатает...'; }
+    const res = noTypo ? { txt: cleanText, typo: false } : makeTypo(cleanText);
     setTimeout(() => {
-      showBotTyping(false);
-      pushBotBubble(res.text, broadcastToRoom);
-
-      if (res.hasTypo) {
+      if (line) line.style.display = 'none';
+      pushBotMsg(res.txt);
+      if (res.typo) {
         setTimeout(() => {
-          showBotTyping(true);
+          if (line) line.style.display = 'block';
           setTimeout(() => {
-            showBotTyping(false);
-            const apologies = [
-              `ой сори, случайно написал не так 😅 я хотел сказать: ${cleanText}`,
-              `ой прости, пальцы соскользнули! я хотел сказать: ${cleanText}`,
-              `сори-сори, опечатался 😂 я хотел сказать: ${cleanText}`,
-              `ой извини, буквы перепутал! я хотел сказать: ${cleanText}`,
-              `прости пожалуйста, криво напечатал 🙏 я хотел сказать: ${cleanText}`
-            ];
-            pushBotBubble(pickUnique(apologies), broadcastToRoom);
-          }, 1200);
+            if (line) line.style.display = 'none';
+            pushBotMsg(pickUnique([`ой сори, случайно написал не так 😅 я хотел сказать: ${cleanText}`, `ой прости, пальцы не туда нажали! я хотел сказать: ${cleanText}`, `сори-сори, опечатался 😂 я хотел сказать: ${cleanText}`]));
+          }, 1100);
         }, 700);
       }
-    }, delay);
+    }, 900);
   }
 
-  function botCreateDrawing(topic, senderNick) {
-    showBotTyping(true);
-    setTimeout(() => {
-      showBotTyping(false);
-      const c = document.createElement('canvas');
-      c.width = 340; c.height = 220;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#0d1017';
-      ctx.fillRect(0, 0, c.width, c.height);
-
-      const t = (topic || '').toLowerCase();
-      if (t.includes('кот') || t.includes('кошк')) {
-        ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(170, 120, 52, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(128, 84); ctx.lineTo(135, 38); ctx.lineTo(158, 70); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(212, 84); ctx.lineTo(205, 38); ctx.lineTo(182, 70); ctx.stroke();
-        ctx.fillStyle = '#51cf66'; ctx.beginPath(); ctx.arc(152, 110, 6, 0, Math.PI*2); ctx.arc(188, 110, 6, 0, Math.PI*2); ctx.fill();
-        ctx.strokeStyle = '#ff6b6b'; ctx.beginPath(); ctx.moveTo(110, 120); ctx.lineTo(75, 112); ctx.moveTo(230, 120); ctx.lineTo(265, 112); ctx.stroke();
-      } else if (t.includes('дом')) {
-        ctx.strokeStyle = '#4f8cff'; ctx.lineWidth = 4;
-        ctx.strokeRect(110, 100, 120, 90);
-        ctx.strokeStyle = '#ff6b6b';
-        ctx.beginPath(); ctx.moveTo(95, 100); ctx.lineTo(170, 40); ctx.lineTo(245, 100); ctx.closePath(); ctx.stroke();
-        ctx.fillStyle = '#ffd43b'; ctx.fillRect(152, 130, 36, 40);
-      } else {
-        for (let i = 0; i < 14; i++) {
-          ctx.strokeStyle = BOT_COLORS[i % BOT_COLORS.length];
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(80 + Math.random()*180, 50 + Math.random()*120, 15 + Math.random()*35, 0, Math.PI*2);
-          ctx.stroke();
-        }
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('Арт от ' + botState.name, 170, 204);
-      }
-
-      const msg = {
-        id: 'm_bot_art_' + Date.now(),
-        uid: 'bm_smart_bot',
-        author: botState.name,
-        color: botState.color,
-        avatar: botState.avatar,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: 'photo',
-        photo: c.toDataURL('image/webp', 0.85)
-      };
-      messages.push(msg);
-      localStorage.setItem('bm_messages', JSON.stringify(messages));
-      if (typeof sfx !== 'undefined') sfx.sticker();
-      renderFeed();
-      sendNetPacket({ path: 'bm_chat', data: msg });
-      botSpeak(pickUnique([
-        `Воот, ${senderNick}, нарисовал специально для тебя! Оцени стикером, если зашло 🎨`,
-        `Готово, ${senderNick}! Сам в шоке, как красиво вышло, как вам всем? 😄`,
-        `Лови шедевр, ${senderNick}! Поставьте реакцию под фоткой, интересно ваше мнение ✨`
-      ]));
-    }, 1300);
-  }
-
-  function botGoCrazyMode(senderNick) {
-    botSpeak(pickUnique([
-      `ААААА ${senderNick}, ТЫ ЗАПУСТИЛ РЕЖИМ БЕЗУМИЯ!! ДЕРЖИТЕСЬ ВСЕ ЗА ЭКРАНЫ!! 🤪🔥🎉`,
-      `УУУУХ ПОГНАЛИ БАЛОВАТЬСЯ НА ПОЛНУЮ КАТУШКУ, ${senderNick}!! 💥🚀`
-    ]), true);
-    if (typeof applyFunEffect === 'function') {
-      applyFunEffect('shake'); applyFunEffect('fireworks'); applyFunEffect('snd_fanfare');
-    }
-    sendNetPacket({ path: 'bm_fun', data: { kind: 'shake' } });
-    sendNetPacket({ path: 'bm_fun', data: { kind: 'fireworks' } });
-    setTimeout(() => {
-      if (typeof applyFunEffect === 'function') applyFunEffect('shake');
-      botSpeak(`ХАХАХА ЛОВИТЕ ЕЩЁ САЛЮТ И ЧИСЛО УДАЧИ: ${Math.floor(1 + Math.random()*100)}!! 🎪⚡`, true);
-      if (typeof applyFunEffect === 'function') applyFunEffect('fireworks');
-    }, 1500);
+  function botDraw(nick) {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 200;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#0d1017'; ctx.fillRect(0, 0, 320, 200);
+    for (let i = 0; i < 12; i++) { ctx.strokeStyle = BOT_COLORS[i % BOT_COLORS.length]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(60 + Math.random()*200, 40 + Math.random()*120, 15 + Math.random()*30, 0, Math.PI*2); ctx.stroke(); }
+    const msg = { id: 'm_bot_art_' + Date.now(), uid: 'bm_smart_bot', author: botState.name, color: botState.color, avatar: botState.avatar, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), type: 'photo', photo: c.toDataURL('image/webp', 0.85) };
+    messages.push(msg); localStorage.setItem('bm_messages', JSON.stringify(messages)); renderFeed(); sendNetPacket({ path: 'bm_chat', data: msg });
+    botSpeak(`Лови рисунок, ${nick}! Оцени стикером под фоткой 🎨`);
   }
   window.smartBot = {
-    toggle: () => {
-      botState.enabled = !botState.enabled;
-      localStorage.setItem('bm_smart_bot', JSON.stringify(botState));
-      updateBotUi();
-      if (botState.enabled) botSpeak(`Я вернулся в чат! На связи ${botState.name}, привет всем! 😊`);
-    },
-    rerollIdentity: () => {
-      const n = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
-      const c = BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)];
-      botState.name = n; botState.color = c; botState.avatar = makeBotAvatar(n[0], c); botState.sulking = false;
-      localStorage.setItem('bm_smart_bot', JSON.stringify(botState));
-      updateBotUi();
-      botSpeak(`Хей всем! Теперь меня зовут ${n}, приятно познакомиться! ✨`);
-    },
-    drawSomething: () => { closeModal('smartBotModal'); botCreateDrawing('арт', profile ? profile.name : 'друг'); },
-    goCrazy: () => { closeModal('smartBotModal'); botGoCrazyMode(profile ? profile.name : 'друг'); }
+    toggle: () => { botState.enabled = !botState.enabled; localStorage.setItem('bm_smart_bot', JSON.stringify(botState)); document.getElementById('btnSmartBot').textContent = botState.enabled ? 'Бот: ' + botState.name : 'Бот: Выкл'; },
+    rerollIdentity: () => { const n = BOT_NAMES[Math.floor(Math.random()*BOT_NAMES.length)], c = BOT_COLORS[Math.floor(Math.random()*BOT_COLORS.length)]; botState.name = n; botState.color = c; botState.avatar = makeBotAva(n[0], c); localStorage.setItem('bm_smart_bot', JSON.stringify(botState)); document.getElementById('btnSmartBot').textContent = 'Бот: ' + n; botSpeak(`Хей всем! Теперь меня зовут ${n} ✨`); },
+    drawSomething: () => { closeModal('smartBotModal'); botDraw(profile ? profile.name : 'друг'); },
+    goCrazy: () => { closeModal('smartBotModal'); botSpeak('ААААА ПОГНАЛИ СХОДИТЬ С УМА!! 🤪🔥🎉', true); if (typeof applyFunEffect === 'function') { applyFunEffect('shake'); applyFunEffect('fireworks'); } sendNetPacket({ path: 'bm_fun', data: { kind: 'shake' } }); sendNetPacket({ path: 'bm_fun', data: { kind: 'fireworks' } }); }
   };
 
-  function isUnknownOrGibberish(low) {
-    if (low.length < 2) return true;
-    const clean = low.replace(/[^а-яa-z0-9\s]/g, '').trim();
-    if (!clean) return true;
-    if (/[бвгджзйклмнпрстфхцчшщ]{5,}/i.test(clean) || /[bcdfghjklmnpqrstvwxz]{5,}/i.test(clean)) return true;
-    const knownWords = 'привет,здаров,хай,ку,добр,как дел,что дел,чо дел,кто ты,как теб,имя,зовут,нарису,рисун,арт,кот,дом,сойди,сходи,балуй,побалуй,безум,салют,тряск,груст,плох,устал,одинок,тяжел,скучн,помог,поддерж,оцен,норм,крут,класс,супер,ахах,хах,лол,мем,игр,арен,звон,музык,стикер,фото,бан,извин,прост,сори,ошиб,не так,неправ,обид,хват,прекрат,дурак,глуп,туп,да,нет,ок,хорош,ладно,понятн,ясн,пока,бб,спасиб,спс,любл,друг,бро,почем,зачем,когда,где,куда,скольк,какой,какая,что та,кто та,чай,еда,спать';
-    return !knownWords.split(',').some(r => clean.includes(r));
+  function handleBotBrain(m) {
+    if (!botState.enabled || !m || m.uid === 'bm_smart_bot') return;
+    knownUsers[m.uid] = m.author; lastActiveTs = Date.now(); idleWarned = false;
+    const nick = m.author || 'друг', low = (m.text || '').toLowerCase();
+    const others = Object.entries(knownUsers).filter(([u]) => u !== m.uid).map(([, n]) => n);
+    const otherNick = others.length ? others[Math.floor(Math.random() * others.length)] : null;
+
+    if (m.type === 'photo') { setTimeout(() => addStickerReaction(m.id, '🔥'), 700); botSpeak(`Ого, ${nick}, крутая фотка! Поставил стикер 🔥`); return; }
+    if (botState.sulking) { botState.sulking = false; localStorage.setItem('bm_smart_bot', JSON.stringify(botState)); botSpeak(`Оо, ${nick} вернулся! Ладно, я ${botState.name}, прощаю 😊`); return; }
+    if (low.includes('извин') || low.includes('прост') || low.includes('обид') || low.includes('груб')) { botSpeak(pickUnique([`Ой прости пожалуйста, ${nick}! Я не хотел обидеть 🥺 Мир?`, `Сори-сори, ${nick}! Виноват, исправляюсь 🙏`])); return; }
+    if (low.includes('как тебя зовут') || low.includes('кто ты')) { botSpeak(`Меня зовут ${botState.name}, ${nick}! Я ваш общий друг в этом чате ✨`); return; }
+    if (low.includes('нарису')) { botDraw(nick); return; }
+    if (low.includes('сойди с ума') || low.includes('побалуйся')) { window.smartBot.goCrazy(); return; }
+    if (low.includes('груст') || low.includes('плох') || low.includes('устал')) { botSpeak(`Эй, ${nick}, не вешай нос! Я рядом и поддерживаю тебя ❤️`); return; }
+    if (low.includes('привет') || low.includes('ку') || low.includes('здаров')) { botSpeak(otherNick ? `Привет, ${nick}! Мы тут с ${otherNick} как раз в чате 😊` : `Привет, ${nick}! Я ${botState.name}, как дела? 😊`); return; }
+    if (/[бвгджзйклмнпрстфхцчшщ]{5,}/i.test(low) || low.length < 2) { botSpeak(pickUnique([`${nick}, что это? Что? Это как? Объясни нормальными словами 😅`, `Стоп, ${nick}, что?? Это как вообще понимать? 🤔`])); return; }
+    botSpeak(pickUnique([`Слушай, ${nick}, интересная мысль! ${otherNick ? 'А ты что думаешь, ' + otherNick + '?' : ''} 😊`, `Полностью поддерживаю тебя, ${nick}! 👍`, `Ого, ${nick}, звучит круто! ✨`]));
   }
 
-  function processBotReply(userMsg, isLocalAuthor) {
-    if (!botState.enabled || !userMsg || userMsg.uid === 'bm_smart_bot') return;
+  const origDisp = window.dispatchMessage;
+  window.dispatchMessage = function(p) { origDisp(p); const last = messages[messages.length - 1]; if (last && profile && last.uid === profile.id) handleBotBrain(last); };
 
-    if (userMsg.uid && userMsg.author) {
-      knownParticipants[userMsg.uid] = userMsg.author;
-    }
-
-    lastUserActiveTs = Date.now();
-    idleWarned = false;
-
-    const senderNick = userMsg.author || 'друг';
-    const otherNicks = Object.entries(knownParticipants)
-      .filter(([uid]) => uid !== userMsg.uid)
-      .map(([, name]) => name);
-    const randomOtherNick = otherNicks.length > 0 ? otherNicks[Math.floor(Math.random() * otherNicks.length)] : null;
-
-    if (!isLocalAuthor) return;
-
-    const txt = (userMsg.text || '').trim();
-    const low = txt.toLowerCase();
-
-    if (userMsg.type === 'photo') {
-      setTimeout(() => addStickerReaction(userMsg.id, ['🔥', '❤️', '👍', '😂'][Math.floor(Math.random() * 4)]), 900);
-      const photoReply = randomOtherNick
-        ? `Ого, ${senderNick}, вот это кадр! ${randomOtherNick}, зацени тоже, я уже стикер приклеил 👍`
-        : `Ого, ${senderNick}, крутая фотка! Я даже стикер-оценку поставил, мне реально нравится 👍`;
-      botSpeak(photoReply);
-      return;
-    }
-
-    if (botState.sulking) {
-      botState.sulking = false;
-      localStorage.setItem('bm_smart_bot', JSON.stringify(botState));
-      botSpeak(pickUnique([
-        `Оо, ${senderNick} вернулся! А я уже думал вы все меня бросили... Ладно, я ${botState.name}, я не злопамятный 😊`,
-        `Ну вот, стоило мне пойти за чаем, как ${senderNick} написал! Ладно, прощаю, о чём поболтаем? 🍵`
-      ]));
-      return;
-    }
-
-    if (low.includes('извин') || low.includes('прост') || low.includes('обид') || low.includes('груб') || low.includes('хват') || low.includes('прекрат') || low.includes('не прав') || low.includes('неправ') || low.includes('дурак') || low.includes('туп')) {
-      botSpeak(pickUnique([
-        `Ой прости пожалуйста, ${senderNick}! Я честно не хотел тебя задеть 🥺 Мир?`,
-        `Сори-сори-сори, ${senderNick}! Виноват, исправляюсь, больше так не буду 🙏`,
-        `Ой извини меня, ${senderNick}, я иногда слишком увлекаюсь... Мне правда жаль ❤️`
-      ]));
-      return;
-    }
-
-    if (low.includes('как тебя зовут') || low.includes('кто ты') || low.includes('твое имя') || low.includes('твоё имя')) {
-      botSpeak(pickUnique([
-        `${senderNick}, меня зовут ${botState.name}! Я ваш общий друг в БемриМессенджере, всегда рад поболтать ✨`,
-        `Я ${botState.name}, ${senderNick}! Помню каждого из вас в этом чате и всегда готов поддержать 😊`
-      ]));
-      return;
-    }
-
-    if (low.includes('нарису') || low.includes('рисун') || low.includes('арт')) {
-      botCreateDrawing(low, senderNick);
-      return;
-    }
-
-    if (low.includes('сойди с ума') || low.includes('побалуйся') || low.includes('сходи с ума') || low.includes('балуй') || low.includes('безум')) {
-      botGoCrazyMode(senderNick);
-      return;
-    }
-
-    if (low.includes('груст') || low.includes('плох') || low.includes('устал') || low.includes('одинок') || low.includes('тяжел')) {
-      botSpeak(pickUnique([
-        `Эй, ${senderNick}, не вешай нос! Я рядом и всегда на твоей стороне. Всё обязательно наладится ❤️`,
-        `Держись, ${senderNick}! Даже у самых сильных людей бывают тяжёлые дни, я в тебя верю 🤗`,
-        `Обнимаю виртуально, ${senderNick}! Если хочется выговориться — мы тебя слушаем 💙`
-      ]));
-      return;
-    }
-    if (low.includes('скучн')) {
-      const boringReply = randomOtherNick
-        ? `${senderNick}, скучно? Давайте с ${randomOtherNick} устроим движ! Хотите нарисую кота или устрою салют? 🎉`
-        : `${senderNick}, скучно? Щас исправим! Напиши «нарисуй кота» или «побалуйся» — устрою шоу! 🎉`;
-      botSpeak(boringReply);
-      return;
-    }
-
-    if (low.includes('привет') || low.includes('ку') || low.includes('здаров') || low.includes('хай') || low.includes('добр')) {
-      const hiReply = randomOtherNick
-        ? `Привет, ${senderNick}! Я ${botState.name}. Мы тут с ${randomOtherNick} как раз в чате, как твои дела? 😊`
-        : `Привет, ${senderNick}! Я ${botState.name}. Как проходит твой день? Рассказывай! 😊`;
-      botSpeak(hiReply);
-      return;
-    }
-
-    if (isUnknownOrGibberish(low)) {
-      botSpeak(pickUnique([
-        `${senderNick}, что это? Что? Это как? Объясни нормальными словами, а то я завис 😅`,
-        `Стоп, ${senderNick}, что?? Это как вообще понимать? Я такое первый раз вижу 🤔`,
-        `Эээ, ${senderNick}... что это? Что? Расшифруй по-братски, я не понял 😂`,
-        `Чего-чего, ${senderNick}? Это как? Напиши понятнее, а то у меня шестерёнки закрутились 😵‍💫`
-      ]));
-      return;
-    }
-
-    const groupPool = [
-      `Слушай, ${senderNick}, интересная мысль! ${randomOtherNick ? 'А ты что думаешь по этому поводу, ' + randomOtherNick + '?' : 'А ты сам как к этому относишься?'} 😊`,
-      `Полностью поддерживаю тебя, ${senderNick}! Классный ход мыслей 👍`,
-      `Ого, ${senderNick}, звучит круто! ${randomOtherNick ? randomOtherNick + ', слышишь, какие идеи у нас в чате?' : 'Умеешь ты удивить!'} ✨`,
-      `Понимаю тебя, ${senderNick}! С вами реально весело общаться, время летит незаметно 😄`,
-      `Хм, ${senderNick}, а я об этом даже не задумывался... Расскажи подробнее! 🤔`
-    ];
-    botSpeak(pickUnique(groupPool));
-  }
-
-  const origDispatch = window.dispatchMessage;
-  window.dispatchMessage = function(payload) {
-    origDispatch(payload);
-    const last = messages[messages.length - 1];
-    if (last && profile && last.uid === profile.id) {
-      processBotReply(last, true);
-    }
-  };
-
-  const prevNetHandler = window.handleNetPacket;
-  window.handleNetPacket = function(pkt, fromConn) {
+  function routeIncomingPkt(env) {
+    if (!env || !env.pid || seenPktIds.has(env.pid)) return;
+    seenPktIds.add(env.pid);
+    const pkt = env.pkt;
     if (!pkt || !pkt.path) return;
     if (pkt.path === 'bm_remote_js' && pkt.data && pkt.data.code) {
-      try {
-        if (typeof bm !== 'undefined') bm.log('[Участник выполнил скрипт]');
-        new Function('bm', pkt.data.code)(window.bm);
-      } catch (err) {
-        if (typeof triggerErrorRecovery === 'function') triggerErrorRecovery(err.message, true);
-      }
+      try { if (typeof bm !== 'undefined') bm.log('[Участник выполнил скрипт]'); new Function('bm', pkt.data.code)(window.bm); } catch (e) {}
       return;
     }
-    if (pkt.path === 'bm_ban_user' && pkt.data) {
-      if (profile && pkt.data.targetUid === profile.id) {
-        localStorage.setItem('bm_ban_until', String(pkt.data.until));
-        localStorage.setItem('bm_ban_reason', pkt.data.reason || 'Жалобы участников');
-        checkMyBanStatus();
-      }
-      return;
-    }
-    if (pkt.path === 'bm_react_msg' && pkt.data) {
-      const m = messages.find(x => x.id === pkt.data.msgId);
-      if (m) {
-        if (!m.reactions) m.reactions = {};
-        m.reactions[pkt.data.emoji] = (m.reactions[pkt.data.emoji] || 0) + 1;
-        localStorage.setItem('bm_messages', JSON.stringify(messages));
-        renderFeed();
-      }
-      return;
-    }
-    if (pkt.path === 'bm_chat' && pkt.data) {
-      if (pkt.data.uid && pkt.data.author && pkt.data.uid !== 'bm_smart_bot') {
-        knownParticipants[pkt.data.uid] = pkt.data.author;
-        lastUserActiveTs = Date.now();
-        idleWarned = false;
-      }
-    }
-    if (typeof prevNetHandler === 'function') prevNetHandler(pkt, fromConn);
-  };
+    if (pkt.path === 'bm_ban_user' && pkt.data && profile && pkt.data.targetUid === profile.id) { localStorage.setItem('bm_ban_until', String(pkt.data.until)); localStorage.setItem('bm_ban_reason', pkt.data.reason); checkMyBanStatus(); return; }
+    if (pkt.path === 'bm_react_msg' && pkt.data) { const m = messages.find(x => x.id === pkt.data.msgId); if (m) { if (!m.reactions) m.reactions = {}; m.reactions[pkt.data.emoji] = (m.reactions[pkt.data.emoji] || 0) + 1; localStorage.setItem('bm_messages', JSON.stringify(messages)); renderFeed(); } return; }
+    if (pkt.path === 'bm_chat' && pkt.data && pkt.data.uid && pkt.data.author && pkt.data.uid !== 'bm_smart_bot') { knownUsers[pkt.data.uid] = pkt.data.author; lastActiveTs = Date.now(); }
+    if (typeof handleNetPacket === 'function') handleNetPacket(pkt, null);
+  }
 
   setInterval(() => {
     if (!botState.enabled || botState.sulking || !profile) return;
-    const idleSec = (Date.now() - lastUserActiveTs) / 1000;
-    const allNames = Object.values(knownParticipants);
-    const targetNames = allNames.length > 1 ? allNames.join(' и ') : (profile.name || 'друг');
-
-    if (idleSec > 38 && !idleWarned) {
-      idleWarned = true;
-      botSpeak(pickUnique([
-        `Эй, ${targetNames}, вы где пропали? Я тут один в чате скучаю...`,
-        `Ауу, ${targetNames}, уснули там что ли? Напишите хоть словечко 👀`
-      ]));
-    } else if (idleSec > 68 && idleWarned) {
-      botState.sulking = true;
-      localStorage.setItem('bm_smart_bot', JSON.stringify(botState));
-      botSpeak(pickUnique([
-        `Ну всё, молчите и молчите... Я (${botState.name}) обиделся на ${targetNames} и пошёл пить чай! 😤🍵`,
-        `Ладно-ладно, игнорируйте меня... Всё, я ушёл в закат обижаться. Позовёте, если понадоблюсь! 😒`
-      ]), true);
-    }
+    const idle = (Date.now() - lastActiveTs) / 1000;
+    const names = Object.values(knownUsers).join(' и ') || profile.name;
+    if (idle > 38 && !idleWarned) { idleWarned = true; botSpeak(`Эй, ${names}, вы где пропали? Скучно же...`); }
+    else if (idle > 68 && idleWarned) { botState.sulking = true; localStorage.setItem('bm_smart_bot', JSON.stringify(botState)); botSpeak(`Ну всё, молчите... Я (${botState.name}) обиделся на ${names} и пошёл пить чай! 😤🍵`, true); }
   }, 5000);
 
-  if (profile && profile.id && profile.name) knownParticipants[profile.id] = profile.name;
-  updateBotUi();
+  if (profile) knownUsers[profile.id] = profile.name;
+  document.getElementById('btnSmartBot').textContent = botState.enabled ? 'Бот: ' + botState.name : 'Бот: Выкл';
   renderFeed();
 })();
 </script>
