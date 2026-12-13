@@ -1662,35 +1662,35 @@ window.addEventListener('DOMContentLoaded', () => {
 
 
 
+
 <div class="overlay" id="friendRoomModal">
   <div class="dialog">
-    <div class="dialog-title">РџСЂСЏРјРѕРµ СЃРѕРµРґРёРЅРµРЅРёРµ СЃ РґСЂСѓРіРѕРј</div>
-    <div class="dialog-sub">РЎРѕР·РґР°Р№ РєРѕРјРЅР°С‚Сѓ Рё СЃРєРёРЅСЊ 4 С†РёС„СЂС‹ РґСЂСѓРіСѓ вЂ” Р·Р°СЂР°Р±РѕС‚Р°РµС‚ РѕР±С‰РёР№ С‡Р°С‚, СЃС‚РёРєРµСЂС‹, РіРѕР»РѕСЃРѕРІРѕР№ Р·РІРѕРЅРѕРє Рё Р°СЂРµРЅР°!</div>
+    <div class="dialog-title">Прямое соединение с другом</div>
+    <div class="dialog-sub">Создай комнату и скинь 4 цифры другу — заработает общий чат, стикеры, голосовой звонок и арена!</div>
     <div style="background:#0d1017; border:1px solid var(--border-color); border-radius:10px; padding:14px; margin-bottom:12px;">
-      <div style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">Р’Р°СЂРёР°РЅС‚ 1: РЎРѕР·РґР°С‚СЊ РєРѕРјРЅР°С‚Сѓ (С‚С‹ вЂ” С…РѕСЃС‚)</div>
-      <button class="btn btn-accent" style="width:100%; justify-content:center;" onclick="bmRoom.create()">РЎРѕР·РґР°С‚СЊ РєРѕРјРЅР°С‚Сѓ Рё РїРѕР»СѓС‡РёС‚СЊ РєРѕРґ</button>
+      <div style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">Вариант 1: Создать комнату (ты — хост)</div>
+      <button class="btn btn-accent" style="width:100%; justify-content:center;" onclick="bmRoom.create()">Создать комнату и получить код</button>
       <div id="myRoomCodeBox" style="margin-top:10px; font-size:18px; font-weight:800; color:#30a46c; text-align:center; display:none;"></div>
     </div>
     <div style="background:#0d1017; border:1px solid var(--border-color); border-radius:10px; padding:14px; margin-bottom:12px;">
-      <div style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">Р’Р°СЂРёР°РЅС‚ 2: РџРѕРґРєР»СЋС‡РёС‚СЊСЃСЏ Рє РґСЂСѓРіСѓ РїРѕ РєРѕРґСѓ</div>
+      <div style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">Вариант 2: Подключиться к другу по коду</div>
       <div style="display:flex; gap:8px;">
-        <input type="text" id="joinCodeInput" placeholder="Р’РІРµРґРё 4 С†РёС„СЂС‹ (РЅР°РїСЂ. 4821)" maxlength="10" style="flex:1; background:#171a21; border:1px solid var(--border-color); color:#fff; padding:9px 12px; border-radius:8px; font-size:15px;">
-        <button class="btn btn-success" onclick="bmRoom.join()">Р’РѕР№С‚Рё</button>
+        <input type="text" id="joinCodeInput" placeholder="Введи 4 цифры (напр. 4821)" maxlength="10" style="flex:1; background:#171a21; border:1px solid var(--border-color); color:#fff; padding:9px 12px; border-radius:8px; font-size:15px;">
+        <button class="btn btn-success" onclick="bmRoom.join()">Войти</button>
       </div>
     </div>
-    <button class="btn" style="width:100%; justify-content:center;" onclick="document.getElementById('friendRoomModal').style.display='none'">Р—Р°РєСЂС‹С‚СЊ</button>
+    <button class="btn" style="width:100%; justify-content:center;" onclick="document.getElementById('friendRoomModal').style.display='none'">Закрыть</button>
   </div>
 </div>
 
 <script>
 (function() {
-  // Р”РѕР±Р°РІР»СЏРµРј РєРЅРѕРїРєСѓ "РљРѕРјРЅР°С‚Р° СЃ РґСЂСѓРіРѕРј" РІ РІРµСЂС…РЅСЋСЋ С€Р°РїРєСѓ
   const tb = document.querySelector('.toolbar');
   if (tb && !document.getElementById('btnFriendRoom')) {
     const btn = document.createElement('button');
     btn.id = 'btnFriendRoom';
     btn.className = 'btn btn-accent';
-    btn.textContent = 'РљРѕРјРЅР°С‚Р° СЃ РґСЂСѓРіРѕРј';
+    btn.textContent = 'Комната с другом';
     btn.onclick = () => {
       if (typeof sfx !== 'undefined') sfx.click();
       document.getElementById('friendRoomModal').style.display = 'flex';
@@ -1698,7 +1698,6 @@ window.addEventListener('DOMContentLoaded', () => {
     tb.insertBefore(btn, tb.firstChild);
   }
 
-  // Р§РёРЅРёРј РєР°СЂС‚РёРЅРєРё Сѓ 24 СЃС‚РёРєРµСЂРѕРІ, Р°РІР°С‚Р°СЂРєРё Рё СЃС‚Р°СЂС‹С… СЃРѕРѕР±С‰РµРЅРёР№
   const svgNs = "http://" + "www.w3.org/2000/svg";
   function fixSvg(bg, fg, lbl, rect) {
     const f = rect ? "<rect x='8' y='8' width='84' height='84' rx='18' fill='" + bg + "'/>" : "<circle cx='50' cy='50' r='44' fill='" + bg + "'/>";
@@ -1771,8 +1770,8 @@ window.addEventListener('DOMContentLoaded', () => {
     } else if (p === 'bm_shared_theme' && d && typeof applySharedThemeObject === 'function') {
       applySharedThemeObject(d);
     } else if (p === 'bm_call_signal' && d && meId && d.fromId !== meId) {
-      if (d.type === 'ring' && typeof callState !== 'undefined' && callState === 'idle') triggerIncomingRing(d.fromName || 'Р”СЂСѓРі');
-      else if (d.type === 'accept' && typeof callState !== 'undefined' && callState === 'ringing_out') { sfx.callAccepted(); enterConnectedState('Р”СЂСѓРі РІ СЌС„РёСЂРµ!'); }
+      if (d.type === 'ring' && typeof callState !== 'undefined' && callState === 'idle') triggerIncomingRing(d.fromName || 'Друг');
+      else if (d.type === 'accept' && typeof callState !== 'undefined' && callState === 'ringing_out') { sfx.callAccepted(); enterConnectedState('Друг в эфире!'); }
       else if (d.type === 'reject' && typeof callState !== 'undefined' && callState !== 'idle') rejectOrEndCall();
     } else if (p.startsWith('bm_arena/') && d && typeof others !== 'undefined' && meId && d.id !== meId) {
       others[d.id] = d;
@@ -1784,14 +1783,14 @@ window.addEventListener('DOMContentLoaded', () => {
   function bindFriendConn(c) {
     c.on('open', () => {
       friendConns.push(c);
-      setBadge('Р”СЂСѓРі РїРѕРґРєР»СЋС‡С‘РЅ!', true);
+      setBadge('Друг подключён!', true);
       if (typeof sfx !== 'undefined') sfx.callAccepted();
       document.getElementById('friendRoomModal').style.display = 'none';
     });
     c.on('data', pkt => onDataPkt(pkt, c));
     c.on('close', () => {
       friendConns = friendConns.filter(x => x !== c);
-      setBadge(friendConns.length > 0 ? 'Р”СЂСѓРі РїРѕРґРєР»СЋС‡С‘РЅ!' : 'РћР¶РёРґР°РЅРёРµ РґСЂСѓРіР°...', friendConns.length > 0);
+      setBadge(friendConns.length > 0 ? 'Друг подключён!' : 'Ожидание друга...', friendConns.length > 0);
     });
   }
 
@@ -1805,8 +1804,8 @@ window.addEventListener('DOMContentLoaded', () => {
       const code = String(Math.floor(1000 + Math.random() * 9000));
       const box = document.getElementById('myRoomCodeBox');
       box.style.display = 'block';
-      box.textContent = 'РљРѕРґ РєРѕРјРЅР°С‚С‹: ' + code + ' (Р¶РґС‘Рј РґСЂСѓРіР°...)';
-      setBadge('РљРѕРјРЅР°С‚Р° ' + code, false);
+      box.textContent = 'Код комнаты: ' + code + ' (ждём друга...)';
+      setBadge('Комната ' + code, false);
 
       roomPeer = new Peer('bemri_room_' + code);
       roomPeer.on('open', () => {
@@ -1814,27 +1813,26 @@ window.addEventListener('DOMContentLoaded', () => {
       });
       roomPeer.on('connection', c => bindFriendConn(c));
       roomPeer.on('error', err => {
-        box.textContent = 'РћС€РёР±РєР° СЃРµС‚Рё: ' + err.type;
+        box.textContent = 'Ошибка сети: ' + err.type;
       });
     },
     join: () => {
       const code = document.getElementById('joinCodeInput').value.trim().replace(/\D/g, '');
-      if (code.length < 4) return alert('Р’РІРµРґРё 4 С†РёС„СЂС‹ РєРѕРґР° РєРѕРјРЅР°С‚С‹ РґСЂСѓРіР°!');
+      if (code.length < 4) return alert('Введи 4 цифры кода комнаты друга!');
       if (roomPeer) { try { roomPeer.destroy(); } catch (e) {} }
-      setBadge('Р’С…РѕРґ РІ ' + code + '...', false);
+      setBadge('Вход в ' + code + '...', false);
 
       roomPeer = new Peer();
       roomPeer.on('open', () => {
         const c = roomPeer.connect('bemri_room_' + code, { reliable: true });
         bindFriendConn(c);
       });
-      roomPeer.on('error', err => {
-        alert('РќРµ СѓРґР°Р»РѕСЃСЊ РЅР°Р№С‚Рё РєРѕРјРЅР°С‚Сѓ ' + code + '. РџСЂРѕРІРµСЂСЊ РєРѕРґ Сѓ РґСЂСѓРіР°!');
+      roomPeer.on('error', () => {
+        alert('Не удалось найти комнату ' + code + '. Проверь код у друга!');
       });
     }
   };
 
-  // РўР°РєР¶Рµ РїРѕРґРґРµСЂР¶РєР° Р»РѕРєР°Р»СЊРЅРѕР№ РІРєР»Р°РґРєРё РЅР° РѕРґРЅРѕРј РџРљ
   window.addEventListener('storage', e => {
     if (e.key === 'bm_messages' && typeof renderFeed === 'function') {
       messages = JSON.parse(e.newValue || '[]');
