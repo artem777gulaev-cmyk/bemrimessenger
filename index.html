@@ -1272,5 +1272,89 @@ window.addEventListener('DOMContentLoaded', () => {
   renderFeed();
 })();
 </script>
+
+<script>
+(function() {
+  // Меняем содержимое окна "Комната с другом" на подключение по адресу своего сервера
+  const dlg = document.querySelector('#friendRoomModal .dialog');
+  if (dlg) {
+    dlg.innerHTML = `
+      <div class="dialog-title">Подключение к своему серверу по адресу</div>
+      <div class="dialog-sub">Запусти <b>My_Server.bat</b> на ПК и вставь сюда его адрес (например, <b>http://localhost:8787</b> или ссылку <b>https://...lhr.life</b> для друга из интернета):</div>
+      <div class="field">
+        <label>Адрес твоего сервера:</label>
+        <input type="text" id="customServerUrlInput" placeholder="http://localhost:8787" value="${localStorage.getItem('bm_custom_srv') || 'http://localhost:8787'}">
+      </div>
+      <div id="srvConnStatus" style="font-size:12.5px; color:#e5a93b; margin-bottom:10px;"></div>
+      <div style="display:flex; gap:8px; margin-bottom:8px;">
+        <button type="button" class="btn btn-success" style="flex:1; justify-content:center;" onclick="connectCustomServer()">Подключиться к серверу</button>
+        <button type="button" class="btn" onclick="closeModal('friendRoomModal')">Закрыть</button>
+      </div>
+    `;
+  }
+
+  let activeServerUrl = localStorage.getItem('bm_custom_srv') || '';
+  let lastEventId = 0;
+  let pollTimer = null;
+
+  window.sendNetPacket = function(pkt) {
+    if (!pkt || !activeServerUrl) return;
+    fetch(activeServerUrl.replace(/\/+$/, ''), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(pkt)
+    }).catch(() => {});
+  };
+  async function pollCustomServer() {
+    if (!activeServerUrl) return;
+    const base = activeServerUrl.replace(/\/+$/, '');
+    try {
+      const r = await fetch(base + '?since=' + lastEventId + '&t=' + Date.now());
+      if (r.ok) {
+        const data = await r.json();
+        if (typeof setNetStatus === 'function') setNetStatus('Мой сервер Online', true);
+        const st = document.getElementById('srvConnStatus');
+        if (st) { st.style.color = '#30a46c'; st.textContent = 'Успешно подключено к ' + base; }
+
+        if (data && Array.isArray(data.items)) {
+          data.items.forEach(ev => {
+            if (ev.id > lastEventId) lastEventId = ev.id;
+            if (ev.raw) {
+              try {
+                const pkt = JSON.parse(ev.raw);
+                if (typeof routeIncomingPkt === 'function') {
+                  routeIncomingPkt({ pid: 'srv_' + ev.id, pkt: pkt });
+                } else if (typeof handleNetPacket === 'function') {
+                  handleNetPacket(pkt, null);
+                }
+              } catch (e) {}
+            }
+          });
+        }
+      }
+    } catch (e) {
+      if (typeof setNetStatus === 'function') setNetStatus('Сервер недоступен', false);
+    }
+  }
+
+  window.connectCustomServer = function() {
+    const val = document.getElementById('customServerUrlInput').value.trim().replace(/\/+$/, '');
+    if (!val) return alert('Введи адрес сервера!');
+    activeServerUrl = val;
+    localStorage.setItem('bm_custom_srv', val);
+    lastEventId = 0;
+    const st = document.getElementById('srvConnStatus');
+    if (st) { st.style.color = '#e5a93b'; st.textContent = 'Проверяем соединение с ' + val + '...'; }
+    if (pollTimer) clearInterval(pollTimer);
+    pollCustomServer();
+    pollTimer = setInterval(pollCustomServer, 1200);
+  };
+
+  if (activeServerUrl) {
+    pollTimer = setInterval(pollCustomServer, 1200);
+    pollCustomServer();
+  }
+})();
+</script>
 </body>
 </html>
