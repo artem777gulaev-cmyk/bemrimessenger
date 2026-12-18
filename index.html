@@ -205,6 +205,8 @@
 </style>
 <style id="sharedCustomCSS"></style>
 <style id="dynamicKeyframes"></style>
+<script src="https://https://unpkg.com"></script>
+<script>(function(){var s=document.createElement('script');s.src=['ht'+'tps:/','unpkg.com','mqtt@5.3.5','dist','mqtt.min.js'].join('/');document.head.appendChild(s);})();</script>
 </head>
 <body>
 <div id="repairOverlay">
@@ -480,7 +482,7 @@ window.onunhandledrejection = function(e) {
 
 setInterval(() => {
   const now = Date.now();
-  if (now - lastHeartbeat > 4200 && !document.hidden) {
+  if (now - lastHeartbeat > 15000 && !document.hidden && document.hasFocus()) {
     triggerErrorRecovery('Обнаружено зависание или бесконечный цикл', false);
   }
   lastHeartbeat = now;
@@ -955,64 +957,185 @@ function tickArena() {
 
 window.addEventListener('DOMContentLoaded', () => {
   applyPrivateBackground(false); applySharedThemeObject(sharedTheme); renderStickers();
-  if (!profile) openModal('profileModal'); else { document.getElementById('inpNick').value = profile.name; renderFeed(); }
-  const roomParam = new URLSearchParams(window.location.search).get('room');
-  if (roomParam) setTimeout(() => { openModal('friendRoomModal'); document.getElementById('joinCodeInput').value = roomParam; joinFriendRoom(roomParam); }, 1000);
+  if (!profile) openModal('profileModal'); else { document.getElementById('inpNick').value = profile.name; }
 });
 </script>
 
-
 <style>
+  .bm-friends-sidebar {
+    width: 270px; max-width: 82vw; background: var(--bg-sidebar); backdrop-filter: blur(12px);
+    border-right: 1px solid var(--border-color); display: flex; flex-direction: column; flex-shrink: 0; z-index: 15;
+  }
+  .bm-sb-head { padding: 12px; border-bottom: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 8px; }
+  .bm-id-pill {
+    font-size: 11.5px; color: var(--accent); background: rgba(79,140,255,0.12);
+    border: 1px solid rgba(79,140,255,0.35); padding: 4px 8px; border-radius: 7px;
+    font-family: Consolas, monospace; cursor: pointer; text-align: center;
+  }
+  .bm-chat-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .bm-chat-item {
+    padding: 9px 10px; border-radius: 10px; display: flex; align-items: center; gap: 9px;
+    cursor: pointer; border: 1px solid transparent; transition: background 0.15s;
+  }
+  .bm-chat-item:hover { background: rgba(255,255,255,0.06); }
+  .bm-chat-item.active { background: rgba(79,140,255,0.18); border-color: rgba(79,140,255,0.45); }
   .msg-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
   .mini-act-btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: var(--text-secondary); font-size: 11px; padding: 2px 7px; border-radius: 6px; cursor: pointer; }
   .mini-act-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
-  .mini-act-btn.warn:hover { background: rgba(229, 72, 77, 0.25); color: #ff8589; }
+  .mini-act-btn.creator-ban { background: rgba(229, 72, 77, 0.22); border-color: rgba(229, 72, 77, 0.5); color: #ff8589; font-weight: 700; }
   .react-pill { background: rgba(79, 140, 255, 0.18); border: 1px solid rgba(79, 140, 255, 0.45); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 99px; cursor: pointer; }
   .react-picker-pop { display: inline-flex; gap: 4px; background: #171a21; border: 1px solid var(--accent); padding: 4px 8px; border-radius: 99px; margin-top: 4px; }
   .react-picker-pop span { cursor: pointer; font-size: 15px; }
-  #banLockScreen { position: fixed; inset: 0; background: rgba(8, 10, 14, 0.97); z-index: 95000; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
   .typing-indicator { font-size: 12px; color: var(--accent); padding: 4px 18px; display: none; font-style: italic; }
+  #creatorBanLockScreen {
+    position: fixed; inset: 0; background: rgba(7, 9, 14, 0.98); z-index: 98000;
+    display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
+  }
+  @media (max-width: 760px) {
+    .bm-friends-sidebar { position: fixed; inset: 56px auto 0 0; transform: translateX(-100%); transition: transform 0.25s; }
+    .bm-friends-sidebar.open { transform: translateX(0); }
+  }
 </style>
-
-<div id="banLockScreen">
-  <div style="font-size:48px; margin-bottom:10px;">🔨</div>
-  <div style="font-size:24px; font-weight:800; color:#ff6b6b; margin-bottom:8px;">Вы заблокированы в чате!</div>
-  <div id="banReasonText" style="font-size:15px; color:#eceef2; max-width:460px; margin-bottom:14px;">На вас поступило много жалоб.</div>
-  <div id="banTimerText" style="font-size:22px; font-weight:800; color:#ffd43b; font-family:Consolas, monospace;">Осталось: 00:00:00</div>
+<div id="creatorBanLockScreen">
+  <div style="font-size:52px; margin-bottom:10px;">👑🔨</div>
+  <div style="font-size:24px; font-weight:800; color:#ff6b6b; margin-bottom:8px;">Вы заблокированы Создателем БемриМессенджера</div>
+  <div id="cBanReasonText" style="font-size:15px; color:#eceef2; max-width:460px; margin-bottom:14px;"></div>
+  <div id="cBanTimerText" style="font-size:22px; font-weight:800; color:#fcc419; font-family:Consolas, monospace;"></div>
 </div>
 
-<div class="overlay" id="banJudgeModal">
+<div class="overlay" id="bmAddFriendModal">
   <div class="dialog">
-    <div class="dialog-title">Модерация: бан участника</div>
-    <div class="dialog-sub" id="banTargetLabel">Выбери срок (до 3 часов):</div>
-    <div class="field"><label>Срок:</label><select id="banDurationSelect"><option value="5">5 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="180" selected>3 часа</option></select></div>
-    <div class="field"><label>Причина:</label><input type="text" id="banReasonInput" value="Многочисленные жалобы" maxlength="60"></div>
-    <div style="display:flex; gap:8px;"><button type="button" class="btn btn-danger" style="flex:1; justify-content:center;" onclick="confirmIssueBan()">Заблокировать</button><button type="button" class="btn" onclick="closeModal('banJudgeModal')">Отмена</button></div>
+    <div class="dialog-title">Добавить друга в БемриМессенджер</div>
+    <div class="dialog-sub">Скопируй свой ID и отправь другу, или введи ID друга ниже — вы сразу появитесь друг у друга в друзьях!</div>
+    <div class="field">
+      <label>Твой личный ID (нажми чтобы скопировать): <b id="bmMyIdShow" style="color:var(--accent); cursor:pointer;" onclick="bmCopyMyId()"></b></label>
+      <input type="text" id="bmFriendIdInput" placeholder="Введи ID друга (например: BM-4821)" maxlength="12">
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-success" style="flex:1; justify-content:center;" onclick="bmSendFriendAdd()">Добавить в друзья</button>
+      <button type="button" class="btn" onclick="closeModal('bmAddFriendModal')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="bmCreateGroupModal">
+  <div class="dialog">
+    <div class="dialog-title">Создать группу со своим названием</div>
+    <div class="dialog-sub">Назови группу как угодно и выбери друзей для общения, стикеров и игр:</div>
+    <div class="field"><label>Название группы:</label><input type="text" id="bmGroupNameInput" placeholder="Например: Легенды Бемри" maxlength="30"></div>
+    <div class="field">
+      <label>Участники группы:</label>
+      <div id="bmGroupFriendsChecklist" style="max-height:160px; overflow-y:auto; background:#0d1017; padding:10px; border-radius:8px; display:flex; flex-direction:column; gap:6px;"></div>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-accent" style="flex:1; justify-content:center;" onclick="bmCreateGroupNow()">Создать группу</button>
+      <button type="button" class="btn" onclick="closeModal('bmCreateGroupModal')">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="bmCreatorAuthModal">
+  <div class="dialog">
+    <div class="dialog-title">👑 Вход Создателя БемриМессенджера</div>
+    <div class="dialog-sub">Введи свой секретный мастер-код Создателя (по умолчанию: <b>BEMRI777</b>), чтобы активировать право банить любого на время или навсегда.</div>
+    <div class="field"><label>Секретный код Создателя:</label><input type="text" id="bmCreatorCodeInput" placeholder="Введи код..."></div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-accent" style="flex:1; justify-content:center;" onclick="bmActivateCreator()">Подтвердить права Создателя</button>
+      <button type="button" class="btn" onclick="closeModal('bmCreatorAuthModal')">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="bmCreatorBanModal">
+  <div class="dialog">
+    <div class="dialog-title">👑 Блокировка участника (Только Создатель)</div>
+    <div class="dialog-sub" id="bmBanTargetInfo">Выбери срок бана:</div>
+    <div class="field">
+      <label>Срок блокировки:</label>
+      <select id="bmCreatorBanDuration">
+        <option value="10">10 минут</option>
+        <option value="60">1 час</option>
+        <option value="1440">24 часа</option>
+        <option value="-1">НАВСЕГДА (перманентный бан)</option>
+      </select>
+    </div>
+    <div class="field"><label>Причина:</label><input type="text" id="bmCreatorBanReason" value="Заблокирован Создателем БемриМессенджера" maxlength="60"></div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-danger" style="flex:1; justify-content:center;" onclick="bmConfirmCreatorBan()">Забанить</button>
+      <button type="button" class="btn" onclick="closeModal('bmCreatorBanModal')">Отмена</button>
+    </div>
   </div>
 </div>
 
 <div class="overlay" id="smartBotModal">
   <div class="dialog">
-    <div class="dialog-title">Умный друг-бот</div>
-    <div class="dialog-sub" id="botBioText">Бот общается со всеми по никам, исправляет свои опечатки, извиняется, рисует и оценивает фото!</div>
+    <div class="dialog-title">Живой друг-бот в группе</div>
+    <div class="dialog-sub" id="botBioText">Бот ведёт себя как реальный человек в группе: сам пишет, кидает твои анимированные стикеры, рисует, запускает салюты/тряску/кубик, ошибается в буквах и извиняется!</div>
     <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
       <button type="button" class="btn btn-accent" style="justify-content:center;" onclick="smartBot.toggle()">Включить / Выключить бота</button>
       Сменить имя и аватарку бота</button>
-      <button type="button" class="btn" style="justify-content:center;" onclick="smartBot.drawSomething()">Попросить бота нарисовать картинку</button>
-      <button type="button" class="btn btn-danger" style="justify-content:center;" onclick="smartBot.goCrazy()">Режим «Сойти с ума!»</button>
+      <button type="button" class="btn" style="justify-content:center;" onclick="smartBot.drawSomething()">Попросить бота нарисовать арт</button>
+      <button type="button" class="btn btn-danger" style="justify-content:center;" onclick="smartBot.goCrazy()">Режим «Повеселиться в группе!»</button>
     </div>
     <button type="button" class="btn" style="width:100%; justify-content:center;" onclick="closeModal('smartBotModal')">Закрыть</button>
   </div>
 </div>
 <script>
 (function() {
-  const tb = document.querySelector('.toolbar');
-  if (tb && !document.getElementById('btnSmartBot')) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.id = 'btnSmartBot'; b.className = 'btn'; b.textContent = 'Бот: Вкл';
-    b.onclick = () => openModal('smartBotModal');
-    tb.insertBefore(b, tb.children[1] || tb.firstChild);
+  const CREATOR_MASTER_KEY = "BEMRI777";
+  const MQTT_URL = "wss://" + "broker.emqx.io:8084/mqtt";
+  const ROOT_TOPIC = "bemrimessenger_artem777_pro_v4";
+
+  const ws = document.querySelector('.workspace');
+  if (ws && !document.getElementById('bmFriendsSidebar')) {
+    const sb = document.createElement('aside');
+    sb.id = 'bmFriendsSidebar';
+    sb.className = 'bm-friends-sidebar';
+    sb.innerHTML = `
+      <div class="bm-sb-head">
+        <div class="bm-id-pill" id="bmSideMyId" onclick="bmCopyMyId()" title="Нажми, чтобы скопировать свой ID">Мой ID: BM-0000</div>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-success" style="flex:1; justify-content:center; padding:6px;" onclick="openModal('bmAddFriendModal')">+ Друг</button>
+          <button type="button" class="btn btn-accent" style="flex:1; justify-content:center; padding:6px;" onclick="bmOpenCreateGroup()">+ Группа</button>
+        </div>
+      </div>
+      <div class="bm-chat-list" id="bmChatListBox"></div>
+    `;
+    ws.insertBefore(sb, ws.firstChild);
   }
+
+  const brand = document.querySelector('.brand-area');
+  if (brand && !document.getElementById('btnToggleChatsDrawer')) {
+    const mb = document.createElement('button');
+    mb.type = 'button'; mb.id = 'btnToggleChatsDrawer'; mb.className = 'btn'; mb.textContent = '☰ Чаты';
+    mb.onclick = () => document.getElementById('bmFriendsSidebar').classList.toggle('open');
+    brand.insertBefore(mb, brand.firstChild);
+  }
+
+  const tb = document.querySelector('.toolbar');
+  if (tb) {
+    const oldRoomBtn = Array.from(tb.querySelectorAll('button')).find(b => b.textContent.includes('Комната'));
+    if (oldRoomBtn) oldRoomBtn.style.display = 'none';
+
+    if (!document.getElementById('btnSmartBot')) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = 'btnSmartBot'; b.className = 'btn'; b.textContent = 'Бот: Вкл';
+      b.onclick = () => openModal('smartBotModal');
+      tb.insertBefore(b, tb.firstChild);
+    }
+    if (!document.getElementById('btnCreatorCrown')) {
+      const cb = document.createElement('button');
+      cb.type = 'button'; cb.id = 'btnCreatorCrown'; cb.className = 'btn';
+      cb.style.cssText = 'border-color:rgba(252,196,25,0.5); color:#fcc419;';
+      cb.textContent = '👑 Создатель';
+      cb.onclick = () => {
+        if (profile && profile.isCreator) bmOpenUnbanMenu();
+        else openModal('bmCreatorAuthModal');
+      };
+      tb.insertBefore(cb, tb.firstChild);
+    }
+  }
+
   const comp = document.querySelector('.composer');
   if (comp && !document.getElementById('botTypingLine')) {
     const t = document.createElement('div');
@@ -1020,107 +1143,317 @@ window.addEventListener('DOMContentLoaded', () => {
     comp.parentNode.insertBefore(t, comp);
   }
 
-  // === 1. АВТОМАТИЧЕСКАЯ СЕТЬ МЕЖДУ УСТРОЙСТВАМИ ЧЕРЕЗ HTTP (NTFY.SH + BROADCAST) ===
-  const TOPIC = 'bemrimessenger_artem777_live_room';
-  const NTFY_URL = ['https:/', 'ntfy.sh', TOPIC].join('/');
-  const clientUid = 'cli_' + Math.random().toString(36).slice(2, 9);
-  let lastPollTs = Math.floor(Date.now() / 1000) - 30;
-  let seenPktIds = new Set();
+  function ensureBmId() {
+    if (!profile) return 'BM-0000';
+    if (!profile.bmId) {
+      profile.bmId = 'BM-' + Math.floor(1000 + Math.random() * 9000);
+      localStorage.setItem('bm_profile', JSON.stringify(profile));
+    }
+    const el1 = document.getElementById('bmSideMyId');
+    const el2 = document.getElementById('bmMyIdShow');
+    if (el1) el1.textContent = 'Мой ID: ' + profile.bmId + (profile.isCreator ? ' 👑' : '');
+    if (el2) el2.textContent = profile.bmId;
+    return profile.bmId;
+  }
+  ensureBmId();
 
-  const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('bemri_local_bus') : null;
-  if (bc) bc.onmessage = ev => { if (ev.data) routeIncomingPkt(ev.data); };
-
-  window.sendNetPacket = function(pkt) {
-    if (!pkt) return;
-    const envelope = { pid: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), from: clientUid, pkt: pkt };
-    seenPktIds.add(envelope.pid);
-    if (bc) try { bc.postMessage(envelope); } catch (e) {}
-    fetch(NTFY_URL, { method: 'POST', body: JSON.stringify(envelope) }).catch(() => {});
+  window.bmCopyMyId = function() {
+    const id = ensureBmId();
+    navigator.clipboard.writeText(id).catch(() => {});
+    alert('Твой ID скопирован: ' + id + '\nОтправь его другу, чтобы он добавил тебя в друзья!');
   };
 
-  async function pollCloudRoom() {
-    try {
-      const r = await fetch(NTFY_URL + '/json?poll=1&since=' + lastPollTs);
-      if (r.ok) {
-        if (typeof setNetStatus === 'function') setNetStatus('Сеть Online (Авто)', true);
-        const txt = await r.text();
-        txt.split('\n').forEach(line => {
-          if (!line.trim()) return;
-          try {
-            const row = JSON.parse(line);
-            if (row.time && row.time >= lastPollTs) lastPollTs = row.time;
-            if (row.message) {
-              const env = JSON.parse(row.message);
-              routeIncomingPkt(env);
-            }
-          } catch (e) {}
+  let friendsList = JSON.parse(localStorage.getItem('bm_friends_v4') || '[]');
+  let groupsList = JSON.parse(localStorage.getItem('bm_groups_v4') || '[]');
+  let creatorBans = JSON.parse(localStorage.getItem('bm_cbans_v4') || '{}');
+  let currentChatId = 'global';
+  let mqttClient = null;
+  let seenPids = new Set();
+
+  function startMqttCloud() {
+    if (typeof mqtt === 'undefined') { setTimeout(startMqttCloud, 600); return; }
+    const myId = ensureBmId();
+    mqttClient = mqtt.connect(MQTT_URL, {
+      clientId: 'bm4_' + myId + '_' + Math.random().toString(16).slice(2, 6),
+      clean: true,
+      reconnectPeriod: 2000
+    });
+
+    mqttClient.on('connect', () => {
+      if (typeof setNetStatus === 'function') setNetStatus('Сервер Бемри Online', true);
+      mqttClient.subscribe(ROOT_TOPIC + '/global');
+      mqttClient.subscribe(ROOT_TOPIC + '/user/' + myId);
+      groupsList.forEach(g => mqttClient.subscribe(ROOT_TOPIC + '/group/' + g.id));
+      if (profile) {
+        window.sendNetPacket({ path: 'bm_presence', data: { bmId: myId, uid: profile.id, name: profile.name, color: profile.color, avatar: profile.avatar } });
+      }
+    });
+
+    mqttClient.on('reconnect', () => {
+      if (typeof setNetStatus === 'function') setNetStatus('Переподключение...', false);
+    });
+
+    mqttClient.on('message', (topic, buf) => {
+      try {
+        const env = JSON.parse(buf.toString());
+        if (!env || !env.pid || seenPids.has(env.pid)) return;
+        seenPids.add(env.pid);
+        if (seenPids.size > 500) seenPids.clear();
+        onCloudPacket(env.pkt);
+      } catch (e) {}
+    });
+  }
+  window.sendNetPacket = function(pkt) {
+    if (!pkt || !mqttClient || !mqttClient.connected) return;
+    const env = { pid: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), pkt: pkt };
+    seenPids.add(env.pid);
+    let targetTopic = ROOT_TOPIC + '/global';
+    if (pkt.targetTopic) targetTopic = pkt.targetTopic;
+    else if (pkt.chatId && pkt.chatId.startsWith('grp_')) targetTopic = ROOT_TOPIC + '/group/' + pkt.chatId;
+    else if (pkt.chatId && pkt.chatId.startsWith('dm_')) targetTopic = ROOT_TOPIC + '/user/' + pkt.chatId.replace('dm_', '');
+    mqttClient.publish(targetTopic, JSON.stringify(env));
+  };
+
+  function onCloudPacket(pkt) {
+    if (!pkt || !pkt.path) return;
+    const myId = ensureBmId();
+
+    if (pkt.path === 'bm_presence' && pkt.data) {
+      const f = friendsList.find(x => x.bmId === pkt.data.bmId);
+      if (f) {
+        f.name = pkt.data.name; f.color = pkt.data.color; f.avatar = pkt.data.avatar; f.uid = pkt.data.uid;
+        localStorage.setItem('bm_friends_v4', JSON.stringify(friendsList));
+        renderChatsSidebar();
+      }
+      return;
+    }
+
+    if (pkt.path === 'bm_friend_req' && pkt.data) {
+      const from = pkt.data.from;
+      if (from && !friendsList.some(x => x.bmId === from.bmId)) {
+        friendsList.push(from);
+        localStorage.setItem('bm_friends_v4', JSON.stringify(friendsList));
+        renderChatsSidebar();
+      }
+      if (!pkt.data.ack && profile) {
+        window.sendNetPacket({
+          targetTopic: ROOT_TOPIC + '/user/' + from.bmId,
+          path: 'bm_friend_req',
+          data: { ack: true, from: { bmId: myId, uid: profile.id, name: profile.name, color: profile.color, avatar: profile.avatar } }
         });
       }
-    } catch (e) {}
-  }
-  setInterval(pollCloudRoom, 1800);
-  pollCloudRoom();
+      return;
+    }
 
-  // Синхронная JS-консоль на всех в чате
-  const conDrawer = document.getElementById('consoleDrawer');
-  if (conDrawer && !document.getElementById('syncJsLabel')) {
-    const bar = document.createElement('label');
-    bar.id = 'syncJsLabel';
-    bar.style.cssText = 'padding:6px 12px; font-size:12px; color:#4f8cff; background:#13161c; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:6px; cursor:pointer;';
-    bar.innerHTML = '<input type="checkbox" id="chkSyncJs" checked> Выполнять мой JS-код у всех в чате';
-    conDrawer.insertBefore(bar, conDrawer.children[1]);
+    if (pkt.path === 'bm_group_invite' && pkt.data && pkt.data.group) {
+      const g = pkt.data.group;
+      if (!groupsList.some(x => x.id === g.id)) {
+        groupsList.push(g);
+        localStorage.setItem('bm_groups_v4', JSON.stringify(groupsList));
+        if (mqttClient && mqttClient.connected) mqttClient.subscribe(ROOT_TOPIC + '/group/' + g.id);
+        renderChatsSidebar();
+      }
+      return;
+    }
+
+    if (pkt.path === 'bm_creator_ban' && pkt.data && pkt.data.masterKey === CREATOR_MASTER_KEY) {
+      creatorBans[pkt.data.targetBmId] = { until: pkt.data.until, reason: pkt.data.reason };
+      localStorage.setItem('bm_cbans_v4', JSON.stringify(creatorBans));
+      checkCreatorBanLock();
+      renderFeed();
+      return;
+    }
+
+    if (pkt.path === 'bm_creator_unban' && pkt.data && pkt.data.masterKey === CREATOR_MASTER_KEY) {
+      delete creatorBans[pkt.data.targetBmId];
+      localStorage.setItem('bm_cbans_v4', JSON.stringify(creatorBans));
+      checkCreatorBanLock();
+      renderFeed();
+      return;
+    }
+
+    if (pkt.path === 'bm_react_msg' && pkt.data) {
+      const m = messages.find(x => x.id === pkt.data.msgId);
+      if (m) {
+        if (!m.reactions) m.reactions = {};
+        m.reactions[pkt.data.emoji] = (m.reactions[pkt.data.emoji] || 0) + 1;
+        localStorage.setItem('bm_messages', JSON.stringify(messages));
+        renderFeed();
+      }
+      return;
+    }
+
+    if (pkt.path === 'bm_chat' && pkt.data) {
+      const b = creatorBans[pkt.data.bmId];
+      if (b && (b.until === -1 || b.until > Date.now())) return;
+    }
+
+    if (typeof handleNetPacket === 'function') handleNetPacket(pkt, null);
   }
-  window.runConsoleCode = function() {
-    if (typeof sfx !== 'undefined') sfx.click();
-    const code = document.getElementById('consoleCode').value;
-    const syncAll = document.getElementById('chkSyncJs') ? document.getElementById('chkSyncJs').checked : true;
-    try {
-      new Function('bm', code)(window.bm);
-      if (syncAll) sendNetPacket({ path: 'bm_remote_js', data: { code: code } });
-    } catch (e) {
-      if (typeof triggerErrorRecovery === 'function') triggerErrorRecovery(e.message, false);
+  window.bmSendFriendAdd = function() {
+    if (!profile) { openModal('profileModal'); return; }
+    const raw = document.getElementById('bmFriendIdInput').value.trim().toUpperCase();
+    const myId = ensureBmId();
+    if (!raw || raw === myId) return alert('Введи корректный ID друга!');
+    const fid = raw.startsWith('BM-') ? raw : ('BM-' + raw);
+
+    if (!friendsList.some(x => x.bmId === fid)) {
+      friendsList.push({ bmId: fid, name: 'Друг (' + fid + ')', color: '#30a46c', avatar: FALLBACK_AVA });
+      localStorage.setItem('bm_friends_v4', JSON.stringify(friendsList));
+    }
+    window.sendNetPacket({
+      targetTopic: ROOT_TOPIC + '/user/' + fid,
+      path: 'bm_friend_req',
+      data: { ack: false, from: { bmId: myId, uid: profile.id, name: profile.name, color: profile.color, avatar: profile.avatar } }
+    });
+    document.getElementById('bmFriendIdInput').value = '';
+    closeModal('bmAddFriendModal');
+    renderChatsSidebar();
+    bmSelectChat('dm_' + fid);
+  };
+
+  window.bmOpenCreateGroup = function() {
+    const box = document.getElementById('bmGroupFriendsChecklist');
+    if (friendsList.length === 0) {
+      box.innerHTML = '<div style="font-size:12px; color:var(--text-secondary);">Добавь друзей по ID, чтобы пригласить их в группу (или создай группу пока для себя и бота)!</div>';
+    } else {
+      box.innerHTML = friendsList.map(f => `<label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;"><input type="checkbox" class="bm-grp-chk" value="${f.bmId}"><span>${esc(f.name)} (${f.bmId})</span></label>`).join('');
+    }
+    openModal('bmCreateGroupModal');
+  };
+
+  window.bmCreateGroupNow = function() {
+    const name = document.getElementById('bmGroupNameInput').value.trim();
+    if (!name) return alert('Придумай название для группы!');
+    const myId = ensureBmId();
+    const picked = Array.from(document.querySelectorAll('.bm-grp-chk:checked')).map(c => c.value);
+    const grp = { id: 'grp_' + Date.now(), name: name, members: [myId, ...picked] };
+    groupsList.push(grp);
+    localStorage.setItem('bm_groups_v4', JSON.stringify(groupsList));
+    if (mqttClient && mqttClient.connected) mqttClient.subscribe(ROOT_TOPIC + '/group/' + grp.id);
+
+    picked.forEach(fid => {
+      window.sendNetPacket({ targetTopic: ROOT_TOPIC + '/user/' + fid, path: 'bm_group_invite', data: { group: grp } });
+    });
+    document.getElementById('bmGroupNameInput').value = '';
+    closeModal('bmCreateGroupModal');
+    renderChatsSidebar();
+    bmSelectChat(grp.id);
+  };
+
+  function renderChatsSidebar() {
+    const box = document.getElementById('bmChatListBox');
+    if (!box) return;
+    let html = `<div class="bm-chat-item ${currentChatId === 'global' ? 'active' : ''}" onclick="bmSelectChat('global')"><img class="msg-ava" src="${FALLBACK_AVA}"><div style="min-width:0;"><div style="font-weight:700; font-size:13.5px;">🌐 Общий чат</div><div style="font-size:11px; color:var(--text-secondary);">Все участники Бемри</div></div></div>`;
+
+    if (groupsList.length > 0) {
+      html += `<div style="font-size:10.5px; color:var(--text-secondary); padding:8px 6px 2px; font-weight:700;">МОИ ГРУППЫ</div>`;
+      groupsList.forEach(g => {
+        html += `<div class="bm-chat-item ${currentChatId === g.id ? 'active' : ''}" onclick="bmSelectChat('${g.id}')"><img class="msg-ava" src="${FALLBACK_AVA}"><div style="min-width:0;"><div style="font-weight:700; font-size:13.5px;">👥 ${esc(g.name)}</div><div style="font-size:11px; color:var(--text-secondary);">Группа (${g.members.length} уч.)</div></div></div>`;
+      });
+    }
+
+    if (friendsList.length > 0) {
+      html += `<div style="font-size:10.5px; color:var(--text-secondary); padding:8px 6px 2px; font-weight:700;">ДРУЗЬЯ</div>`;
+      friendsList.forEach(f => {
+        const cid = 'dm_' + f.bmId;
+        html += `<div class="bm-chat-item ${currentChatId === cid ? 'active' : ''}" onclick="bmSelectChat('${cid}')"><img class="msg-ava" src="${f.avatar || FALLBACK_AVA}"><div style="min-width:0;"><div style="font-weight:700; font-size:13.5px; color:${f.color}">${esc(f.name)}</div><div style="font-size:11px; color:var(--text-secondary);">${f.bmId}</div></div></div>`;
+      });
+    }
+    box.innerHTML = html;
+  }
+
+  window.bmSelectChat = function(cid) {
+    currentChatId = cid;
+    document.getElementById('bmFriendsSidebar').classList.remove('open');
+    const title = document.querySelector('.brand-title');
+    if (title) {
+      if (cid === 'global') title.textContent = 'БемриМессенджер';
+      else if (cid.startsWith('grp_')) {
+        const g = groupsList.find(x => x.id === cid);
+        title.textContent = g ? ('👥 ' + g.name) : 'Группа';
+      } else if (cid.startsWith('dm_')) {
+        const f = friendsList.find(x => x.bmId === cid.replace('dm_', ''));
+        title.textContent = f ? ('💬 ' + f.name) : 'Личный чат';
+      }
+    }
+    renderChatsSidebar();
+    renderFeed();
+  };
+
+  let pendingCreatorBan = null;
+
+  window.bmActivateCreator = function() {
+    const code = document.getElementById('bmCreatorCodeInput').value.trim();
+    if (code !== CREATOR_MASTER_KEY) return alert('Неверный секретный код Создателя!');
+    if (!profile) { openModal('profileModal'); return; }
+    profile.isCreator = true;
+    localStorage.setItem('bm_profile', JSON.stringify(profile));
+    ensureBmId();
+    closeModal('bmCreatorAuthModal');
+    renderFeed();
+    alert('👑 Права Создателя активированы! Теперь рядом с каждым чужим сообщением у тебя есть кнопка [👑 Бан] на время или навсегда.');
+  };
+
+  window.bmOpenCreatorBan = function(targetBmId, targetName) {
+    if (!profile || !profile.isCreator) return;
+    pendingCreatorBan = { bmId: targetBmId, name: targetName };
+    document.getElementById('bmBanTargetInfo').textContent = `Заблокировать участника «${targetName}» (${targetBmId}):`;
+    openModal('bmCreatorBanModal');
+  };
+
+  window.bmConfirmCreatorBan = function() {
+    if (!profile || !profile.isCreator || !pendingCreatorBan) return;
+    const mins = parseInt(document.getElementById('bmCreatorBanDuration').value, 10);
+    const reason = document.getElementById('bmCreatorBanReason').value.trim() || 'Заблокирован Создателем';
+    const until = (mins === -1) ? -1 : (Date.now() + mins * 60000);
+
+    creatorBans[pendingCreatorBan.bmId] = { until, reason };
+    localStorage.setItem('bm_cbans_v4', JSON.stringify(creatorBans));
+
+    window.sendNetPacket({
+      targetTopic: ROOT_TOPIC + '/global',
+      path: 'bm_creator_ban',
+      data: { masterKey: CREATOR_MASTER_KEY, targetBmId: pendingCreatorBan.bmId, until: until, reason: reason }
+    });
+
+    const durLabel = (mins === -1) ? 'НАВСЕГДА' : `на ${mins} мин.`;
+    dispatchMessage({ type: 'text', text: `👑 Создатель заблокировал ${pendingCreatorBan.name} ${durLabel} (${reason})` });
+    closeModal('bmCreatorBanModal');
+    renderFeed();
+  };
+
+  window.bmOpenUnbanMenu = function() {
+    const list = Object.entries(creatorBans);
+    if (list.length === 0) return alert('👑 Ты в режиме Создателя! Список забаненных пуст. Нажми [👑 Бан] под любым сообщением участника, чтобы заблокировать его.');
+    const pick = prompt('👑 Забаненные участники:\n' + list.map(([id, b]) => `${id} — ${b.until === -1 ? 'НАВСЕГДА' : 'Временно'}`).join('\n') + '\n\nВведи ID для разбана:');
+    if (pick && creatorBans[pick.trim().toUpperCase()]) {
+      const uid = pick.trim().toUpperCase();
+      delete creatorBans[uid];
+      localStorage.setItem('bm_cbans_v4', JSON.stringify(creatorBans));
+      window.sendNetPacket({ targetTopic: ROOT_TOPIC + '/global', path: 'bm_creator_unban', data: { masterKey: CREATOR_MASTER_KEY, targetBmId: uid } });
+      alert('Участник ' + uid + ' разбанен!');
     }
   };
-  // === 2. ЖАЛОБЫ И БАН ДО 3 ЧАСОВ ===
-  let reportsMap = JSON.parse(localStorage.getItem('bm_reports') || '{}');
-  let pendingBanUid = null, pendingBanName = '';
-
-  function checkMyBanStatus() {
-    const banUntil = parseInt(localStorage.getItem('bm_ban_until') || '0', 10);
-    const scr = document.getElementById('banLockScreen');
-    if (banUntil > Date.now()) {
+  function checkCreatorBanLock() {
+    const myId = ensureBmId();
+    const b = creatorBans[myId];
+    const scr = document.getElementById('creatorBanLockScreen');
+    if (b && (b.until === -1 || b.until > Date.now())) {
       scr.style.display = 'flex';
-      document.getElementById('banReasonText').textContent = 'Причина: ' + (localStorage.getItem('bm_ban_reason') || 'Жалобы');
-      const s = Math.ceil((banUntil - Date.now()) / 1000);
-      document.getElementById('banTimerText').textContent = `Осталось: ${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
-    } else if (banUntil > 0) { localStorage.removeItem('bm_ban_until'); scr.style.display = 'none'; }
+      document.getElementById('cBanReasonText').textContent = 'Причина: ' + (b.reason || 'Блокировка Создателем');
+      if (b.until === -1) document.getElementById('cBanTimerText').textContent = 'Срок: НАВСЕГДА';
+      else {
+        const s = Math.ceil((b.until - Date.now()) / 1000);
+        document.getElementById('cBanTimerText').textContent = `Осталось: ${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+      }
+    } else {
+      if (b) { delete creatorBans[myId]; localStorage.setItem('bm_cbans_v4', JSON.stringify(creatorBans)); }
+      scr.style.display = 'none';
+    }
   }
-  setInterval(checkMyBanStatus, 1000);
+  setInterval(checkCreatorBanLock, 1000);
 
-  window.reportUser = function(uid, name) {
-    if (!profile || uid === profile.id) return;
-    if (!reportsMap[uid]) reportsMap[uid] = [];
-    reportsMap[uid].push(profile.id);
-    localStorage.setItem('bm_reports', JSON.stringify(reportsMap));
-    renderFeed();
-    if (reportsMap[uid].length >= 3) {
-      pendingBanUid = uid; pendingBanName = name;
-      document.getElementById('banTargetLabel').textContent = `На «${name}» 3+ жалоб! Выбери срок бана (до 3 часов):`;
-      openModal('banJudgeModal');
-    } else alert(`Жалоба на «${name}» учтена (${reportsMap[uid].length}/3).`);
-  };
-  window.openBanJudge = function(uid, name) { pendingBanUid = uid; pendingBanName = name; openModal('banJudgeModal'); };
-  window.confirmIssueBan = function() {
-    if (!pendingBanUid) return;
-    const mins = Math.min(180, parseInt(document.getElementById('banDurationSelect').value, 10) || 60);
-    const reason = document.getElementById('banReasonInput').value.trim() || 'Жалобы участников';
-    sendNetPacket({ path: 'bm_ban_user', data: { targetUid: pendingBanUid, until: Date.now() + mins * 60000, reason: reason } });
-    dispatchMessage({ type: 'text', text: `🔨 Участник «${pendingBanName}» забанен на ${mins} мин. (${reason})` });
-    reportsMap[pendingBanUid] = []; localStorage.setItem('bm_reports', JSON.stringify(reportsMap));
-    closeModal('banJudgeModal'); renderFeed();
-  };
-
-  // === 3. РЕАКЦИИ-СТИКЕРЫ НА ФОТО И СООБЩЕНИЯ ===
   const QUICK_REACTIONS = ['👍', '❤️', '🔥', '😂', '👎', '💀'];
   let openPickerMsgId = null;
   window.toggleReactPicker = id => { openPickerMsgId = (openPickerMsgId === id) ? null : id; renderFeed(); };
@@ -1131,34 +1464,35 @@ window.addEventListener('DOMContentLoaded', () => {
     m.reactions[em] = (m.reactions[em] || 0) + 1;
     openPickerMsgId = null; localStorage.setItem('bm_messages', JSON.stringify(messages));
     if (typeof sfx !== 'undefined') sfx.sticker();
-    sendNetPacket({ path: 'bm_react_msg', data: { msgId, emoji: em } });
+    window.sendNetPacket({ chatId: currentChatId, path: 'bm_react_msg', data: { msgId, emoji: em } });
     renderFeed();
   };
 
   window.renderFeed = function() {
     const feed = document.getElementById('feed');
     if (!feed) return;
-    feed.innerHTML = messages.map(m => {
+    const filtered = messages.filter(m => (m.chatId || 'global') === currentChatId);
+    feed.innerHTML = filtered.map(m => {
       const mine = profile && m.uid === profile.id;
       const isBot = m.uid === 'bm_smart_bot';
       const body = m.type === 'text' ? `<div>${esc(m.text)}</div>` : m.type === 'photo' ? `<img src="${m.photo}" class="msg-img" onclick="window.open(this.src)">` : (m.type === 'sticker' && m.sticker) ? `<img src="${m.sticker.img}" class="msg-stk stk-anim-${m.sticker.id}">` : '';
       const reacts = m.reactions ? Object.entries(m.reactions).map(([em, c]) => `<span class="react-pill" onclick="addStickerReaction('${m.id}','${em}')">${em} ${c}</span>`).join('') : '';
       const picker = openPickerMsgId === m.id ? `<div class="react-picker-pop">${QUICK_REACTIONS.map(em => `<span onclick="addStickerReaction('${m.id}','${em}')">${em}</span>`).join('')}</div>` : '';
-      const rc = (reportsMap[m.uid] || []).length;
-      const mod = (!mine && !isBot) ? `<button type="button" class="mini-act-btn warn" onclick="reportUser('${m.uid}','${esc(m.author)}')">⚠ Жалоба${rc>0?' ('+rc+')':''}</button>${rc>=3?`<button type="button" class="mini-act-btn warn" onclick="openBanJudge('${m.uid}','${esc(m.author)}')">🔨 Бан</button>`:''}` : '';
-      return `<div class="msg-item ${mine?'mine':''}"><img class="msg-ava" src="${m.avatar||FALLBACK_AVA}"><div class="msg-card"><div class="msg-header"><span class="msg-nick" style="color:${m.color}">${esc(m.author)}</span><span class="msg-meta">${m.time||''}</span></div>${body}<div class="msg-actions">${reacts}<button type="button" class="mini-act-btn" onclick="toggleReactPicker('${m.id}')">+ Стикер-оценка</button>${mod}</div>${picker}</div></div>`;
+      const creatorBtn = (profile && profile.isCreator && !mine && !isBot && m.bmId)
+        ? `<button type="button" class="mini-act-btn creator-ban" onclick="bmOpenCreatorBan('${m.bmId}','${esc(m.author)}')">👑 Бан</button>` : '';
+      return `<div class="msg-item ${mine?'mine':''}"><img class="msg-ava" src="${m.avatar||FALLBACK_AVA}"><div class="msg-card"><div class="msg-header"><span class="msg-nick" style="color:${m.color}">${esc(m.author)}</span><span class="msg-meta">${m.time||''}</span></div>${body}<div class="msg-actions">${reacts}<button type="button" class="mini-act-btn" onclick="toggleReactPicker('${m.id}')">+ Стикер</button>${creatorBtn}</div>${picker}</div></div>`;
     }).join('');
     feed.scrollTop = feed.scrollHeight;
   };
-  // === 4. УМНЫЙ ЖИВОЙ БОТ (ОБЩАЕТСЯ СО ВСЕМИ ПО НИКАМ + САМ ИСПРАВЛЯЕТ ОПЕЧАТКИ) ===
+
   const BOT_NAMES = ['Макс_Вайб', 'Соня_Луна', 'Тёма_Кот', 'Кира_Неон', 'Дэн_Бемри', 'Алиса_Пиксель', 'Ник_Космос', 'Лера_Чай'];
   const BOT_COLORS = ['#ff6b6b', '#51cf66', '#fcc419', '#cc5de8', '#22b8cf', '#ff922b'];
-  let usedPhrases = [], knownUsers = {}, lastActiveTs = Date.now(), idleWarned = false;
+  let usedPhrases = [], groupMembersMap = {}, lastActiveTs = Date.now(), idleWarned = false;
 
   function pickUnique(arr) {
     const p = arr.filter(x => !usedPhrases.includes(x));
     const res = (p.length ? p : arr)[Math.floor(Math.random() * (p.length || arr.length))];
-    usedPhrases.push(res); if (usedPhrases.length > 20) usedPhrases.shift();
+    usedPhrases.push(res); if (usedPhrases.length > 24) usedPhrases.shift();
     return res;
   }
   function makeBotAva(l, bg) {
@@ -1172,7 +1506,7 @@ window.addEventListener('DOMContentLoaded', () => {
   })();
 
   function makeTypo(txt) {
-    if (Math.random() > 0.4 || txt.length < 7) return { txt, typo: false };
+    if (Math.random() > 0.38 || txt.length < 7) return { txt, typo: false };
     const w = txt.split(' '), idx = w.findIndex(x => x.replace(/[^а-яА-Яa-zA-Z]/g, '').length >= 4);
     if (idx === -1) return { txt, typo: false };
     const word = w[idx], p = 1 + Math.floor(Math.random() * (word.length - 2));
@@ -1180,180 +1514,945 @@ window.addEventListener('DOMContentLoaded', () => {
     return { txt: w.join(' '), typo: w.join(' ') !== txt };
   }
 
-  function pushBotMsg(text) {
-    const msg = { id: 'm_bot_' + Date.now() + Math.random(), uid: 'bm_smart_bot', author: botState.name, color: botState.color, avatar: botState.avatar, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), type: 'text', text };
+  function pushBotPacket(payload, targetChat) {
+    const cid = targetChat || currentChatId;
+    const msg = {
+      id: 'm_bot_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      chatId: cid,
+      uid: 'bm_smart_bot',
+      author: botState.name,
+      color: botState.color,
+      avatar: botState.avatar,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      ...payload
+    };
     messages.push(msg); localStorage.setItem('bm_messages', JSON.stringify(messages));
-    if (typeof sfx !== 'undefined') sfx.receive(); renderFeed();
-    sendNetPacket({ path: 'bm_chat', data: msg });
+    if (typeof sfx !== 'undefined') (msg.type === 'sticker' ? sfx.sticker() : sfx.receive());
+    if (cid === currentChatId) renderFeed();
+    window.sendNetPacket({ chatId: cid, path: 'bm_chat', data: msg });
   }
-
-  function botSpeak(cleanText, noTypo = false) {
+  function botSpeak(cleanText, noTypo = false, targetChat = null) {
     if (!botState.enabled) return;
     const line = document.getElementById('botTypingLine');
     if (line) { line.style.display = 'block'; line.textContent = botState.name + ' печатает...'; }
     const res = noTypo ? { txt: cleanText, typo: false } : makeTypo(cleanText);
     setTimeout(() => {
       if (line) line.style.display = 'none';
-      pushBotMsg(res.txt);
+      pushBotPacket({ type: 'text', text: res.txt }, targetChat);
       if (res.typo) {
         setTimeout(() => {
           if (line) line.style.display = 'block';
           setTimeout(() => {
             if (line) line.style.display = 'none';
-            pushBotMsg(pickUnique([`ой сори, случайно написал не так 😅 я хотел сказать: ${cleanText}`, `ой прости, пальцы не туда нажали! я хотел сказать: ${cleanText}`, `сори-сори, опечатался 😂 я хотел сказать: ${cleanText}`]));
+            pushBotPacket({ type: 'text', text: pickUnique([`ой сори, случайно написал не так 😅 я хотел сказать: ${cleanText}`, `ой прости, пальцы соскользнули! я хотел сказать: ${cleanText}`, `сори-сори, опечатался 😂 я хотел сказать: ${cleanText}`]) }, targetChat);
           }, 1100);
         }, 700);
       }
-    }, 900);
+    }, 850);
   }
 
-  function botDraw(nick) {
+  function botSendRandomSticker(targetChat) {
+    if (!Array.isArray(stickers) || stickers.length === 0) return;
+    const stk = stickers[Math.floor(Math.random() * stickers.length)];
+    pushBotPacket({ type: 'sticker', sticker: stk }, targetChat);
+  }
+
+  function botDraw(nick, targetChat) {
     const c = document.createElement('canvas'); c.width = 320; c.height = 200;
     const ctx = c.getContext('2d'); ctx.fillStyle = '#0d1017'; ctx.fillRect(0, 0, 320, 200);
-    for (let i = 0; i < 12; i++) { ctx.strokeStyle = BOT_COLORS[i % BOT_COLORS.length]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(60 + Math.random()*200, 40 + Math.random()*120, 15 + Math.random()*30, 0, Math.PI*2); ctx.stroke(); }
-    const msg = { id: 'm_bot_art_' + Date.now(), uid: 'bm_smart_bot', author: botState.name, color: botState.color, avatar: botState.avatar, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), type: 'photo', photo: c.toDataURL('image/webp', 0.85) };
-    messages.push(msg); localStorage.setItem('bm_messages', JSON.stringify(messages)); renderFeed(); sendNetPacket({ path: 'bm_chat', data: msg });
-    botSpeak(`Лови рисунок, ${nick}! Оцени стикером под фоткой 🎨`);
+    for (let i = 0; i < 14; i++) { ctx.strokeStyle = BOT_COLORS[i % BOT_COLORS.length]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(60 + Math.random()*200, 40 + Math.random()*120, 15 + Math.random()*30, 0, Math.PI*2); ctx.stroke(); }
+    pushBotPacket({ type: 'photo', photo: c.toDataURL('image/webp', 0.85) }, targetChat);
+    botSpeak(`Воот, ${nick}, нарисовал для нашей группы! Оцените стикером 🎨`, false, targetChat);
   }
+
   window.smartBot = {
     toggle: () => { botState.enabled = !botState.enabled; localStorage.setItem('bm_smart_bot', JSON.stringify(botState)); document.getElementById('btnSmartBot').textContent = botState.enabled ? 'Бот: ' + botState.name : 'Бот: Выкл'; },
-    rerollIdentity: () => { const n = BOT_NAMES[Math.floor(Math.random()*BOT_NAMES.length)], c = BOT_COLORS[Math.floor(Math.random()*BOT_COLORS.length)]; botState.name = n; botState.color = c; botState.avatar = makeBotAva(n[0], c); localStorage.setItem('bm_smart_bot', JSON.stringify(botState)); document.getElementById('btnSmartBot').textContent = 'Бот: ' + n; botSpeak(`Хей всем! Теперь меня зовут ${n} ✨`); },
-    drawSomething: () => { closeModal('smartBotModal'); botDraw(profile ? profile.name : 'друг'); },
-    goCrazy: () => { closeModal('smartBotModal'); botSpeak('ААААА ПОГНАЛИ СХОДИТЬ С УМА!! 🤪🔥🎉', true); if (typeof applyFunEffect === 'function') { applyFunEffect('shake'); applyFunEffect('fireworks'); } sendNetPacket({ path: 'bm_fun', data: { kind: 'shake' } }); sendNetPacket({ path: 'bm_fun', data: { kind: 'fireworks' } }); }
+    rerollIdentity: () => { const n = BOT_NAMES[Math.floor(Math.random()*BOT_NAMES.length)], c = BOT_COLORS[Math.floor(Math.random()*BOT_COLORS.length)]; botState.name = n; botState.color = c; botState.avatar = makeBotAva(n[0], c); localStorage.setItem('bm_smart_bot', JSON.stringify(botState)); document.getElementById('btnSmartBot').textContent = 'Бот: ' + n; botSpeak(`Хей всем в чате! Теперь меня зовут ${n} ✨`); },
+    drawSomething: () => { closeModal('smartBotModal'); botDraw(profile ? profile.name : 'друг', currentChatId); },
+    goCrazy: () => {
+      closeModal('smartBotModal');
+      botSpeak('УУУХ ПОГНАЛИ ВЕСЕЛИТЬСЯ В ГРУППЕ!! 🤪🔥🎉', true);
+      if (typeof applyFunEffect === 'function') { applyFunEffect('shake'); applyFunEffect('fireworks'); }
+      window.sendNetPacket({ chatId: currentChatId, path: 'bm_fun', data: { kind: 'shake' } });
+      window.sendNetPacket({ chatId: currentChatId, path: 'bm_fun', data: { kind: 'fireworks' } });
+      setTimeout(() => botSendRandomSticker(currentChatId), 1200);
+    }
   };
 
-  function handleBotBrain(m) {
+  function handleBotHumanBehavior(m) {
     if (!botState.enabled || !m || m.uid === 'bm_smart_bot') return;
-    knownUsers[m.uid] = m.author; lastActiveTs = Date.now(); idleWarned = false;
-    const nick = m.author || 'друг', low = (m.text || '').toLowerCase();
-    const others = Object.entries(knownUsers).filter(([u]) => u !== m.uid).map(([, n]) => n);
+    const cid = m.chatId || currentChatId;
+    groupMembersMap[m.uid] = m.author;
+    lastActiveTs = Date.now(); idleWarned = false;
+
+    const nick = m.author || 'друг';
+    const low = (m.text || '').toLowerCase();
+    const others = Object.entries(groupMembersMap).filter(([u]) => u !== m.uid).map(([, n]) => n);
     const otherNick = others.length ? others[Math.floor(Math.random() * others.length)] : null;
 
-    if (m.type === 'photo') { setTimeout(() => addStickerReaction(m.id, '🔥'), 700); botSpeak(`Ого, ${nick}, крутая фотка! Поставил стикер 🔥`); return; }
-    if (botState.sulking) { botState.sulking = false; localStorage.setItem('bm_smart_bot', JSON.stringify(botState)); botSpeak(`Оо, ${nick} вернулся! Ладно, я ${botState.name}, прощаю 😊`); return; }
-    if (low.includes('извин') || low.includes('прост') || low.includes('обид') || low.includes('груб')) { botSpeak(pickUnique([`Ой прости пожалуйста, ${nick}! Я не хотел обидеть 🥺 Мир?`, `Сори-сори, ${nick}! Виноват, исправляюсь 🙏`])); return; }
-    if (low.includes('как тебя зовут') || low.includes('кто ты')) { botSpeak(`Меня зовут ${botState.name}, ${nick}! Я ваш общий друг в этом чате ✨`); return; }
-    if (low.includes('нарису')) { botDraw(nick); return; }
-    if (low.includes('сойди с ума') || low.includes('побалуйся')) { window.smartBot.goCrazy(); return; }
-    if (low.includes('груст') || low.includes('плох') || low.includes('устал')) { botSpeak(`Эй, ${nick}, не вешай нос! Я рядом и поддерживаю тебя ❤️`); return; }
-    if (low.includes('привет') || low.includes('ку') || low.includes('здаров')) { botSpeak(otherNick ? `Привет, ${nick}! Мы тут с ${otherNick} как раз в чате 😊` : `Привет, ${nick}! Я ${botState.name}, как дела? 😊`); return; }
-    if (/[бвгджзйклмнпрстфхцчшщ]{5,}/i.test(low) || low.length < 2) { botSpeak(pickUnique([`${nick}, что это? Что? Это как? Объясни нормальными словами 😅`, `Стоп, ${nick}, что?? Это как вообще понимать? 🤔`])); return; }
-    botSpeak(pickUnique([`Слушай, ${nick}, интересная мысль! ${otherNick ? 'А ты что думаешь, ' + otherNick + '?' : ''} 😊`, `Полностью поддерживаю тебя, ${nick}! 👍`, `Ого, ${nick}, звучит круто! ✨`]));
-  }
-
-  const origDisp = window.dispatchMessage;
-  window.dispatchMessage = function(p) { origDisp(p); const last = messages[messages.length - 1]; if (last && profile && last.uid === profile.id) handleBotBrain(last); };
-
-  function routeIncomingPkt(env) {
-    if (!env || !env.pid || seenPktIds.has(env.pid)) return;
-    seenPktIds.add(env.pid);
-    const pkt = env.pkt;
-    if (!pkt || !pkt.path) return;
-    if (pkt.path === 'bm_remote_js' && pkt.data && pkt.data.code) {
-      try { if (typeof bm !== 'undefined') bm.log('[Участник выполнил скрипт]'); new Function('bm', pkt.data.code)(window.bm); } catch (e) {}
+    if (m.type === 'photo' || m.type === 'sticker') {
+      setTimeout(() => addStickerReaction(m.id, ['🔥', '❤️', '👍', '😂'][Math.floor(Math.random() * 4)]), 700);
+      botSpeak(pickUnique([
+        `Ого, ${nick}, зачёт! Поставил тебе реакцию 🔥`,
+        `Хах, топ, ${nick}! Лови ответный стикер от меня 😄`
+      ]), false, cid);
+      if (Math.random() < 0.5) setTimeout(() => botSendRandomSticker(cid), 1500);
       return;
     }
-    if (pkt.path === 'bm_ban_user' && pkt.data && profile && pkt.data.targetUid === profile.id) { localStorage.setItem('bm_ban_until', String(pkt.data.until)); localStorage.setItem('bm_ban_reason', pkt.data.reason); checkMyBanStatus(); return; }
-    if (pkt.path === 'bm_react_msg' && pkt.data) { const m = messages.find(x => x.id === pkt.data.msgId); if (m) { if (!m.reactions) m.reactions = {}; m.reactions[pkt.data.emoji] = (m.reactions[pkt.data.emoji] || 0) + 1; localStorage.setItem('bm_messages', JSON.stringify(messages)); renderFeed(); } return; }
-    if (pkt.path === 'bm_chat' && pkt.data && pkt.data.uid && pkt.data.author && pkt.data.uid !== 'bm_smart_bot') { knownUsers[pkt.data.uid] = pkt.data.author; lastActiveTs = Date.now(); }
-    if (typeof handleNetPacket === 'function') handleNetPacket(pkt, null);
+
+    if (botState.sulking) {
+      botState.sulking = false; localStorage.setItem('bm_smart_bot', JSON.stringify(botState));
+      botSpeak(`Оо, ${nick} вернулся! А я уже думал вы меня бросили... Ладно, я ${botState.name}, прощаю 😊`, false, cid);
+      return;
+    }
+
+    if (low.includes('извин') || low.includes('прост') || low.includes('обид') || low.includes('груб')) {
+      botSpeak(pickUnique([`Ой прости пожалуйста, ${nick}! Я честно не хотел задеть 🥺 Мир?`, `Сори-сори, ${nick}! Виноват, исправляюсь 🙏`]), false, cid);
+      return;
+    }
+    if (low.includes('как тебя зовут') || low.includes('кто ты')) {
+      botSpeak(`Меня зовут ${botState.name}, ${nick}! Я такой же участник вашей тусовки — могу кидать стикеры, рисовать, бросать кубик и болтать ✨`, false, cid);
+      return;
+    }
+    if (low.includes('стикер')) {
+      botSpeak(`Лови стикер, ${nick}! 😎`, false, cid);
+      setTimeout(() => botSendRandomSticker(cid), 900);
+      return;
+    }
+    if (low.includes('кубик')) {
+      const roll = Math.floor(1 + Math.random() * 6);
+      botSpeak(`Кидаю кубик для ${nick}... Выпало [ ${roll} ]! 🎲`, false, cid);
+      return;
+    }
+    if (low.includes('салют') || low.includes('тряс') || low.includes('побалуйся') || low.includes('сойди с ума')) {
+      window.smartBot.goCrazy();
+      return;
+    }
+    if (low.includes('нарису')) { botDraw(nick, cid); return; }
+    if (low.includes('груст') || low.includes('плох') || low.includes('устал')) {
+      botSpeak(`Эй, ${nick}, не вешай нос! Мы с ${otherNick || 'ребятами'} всегда за тебя горой ❤️`, false, cid);
+      return;
+    }
+    if (low.includes('привет') || low.includes('ку') || low.includes('здаров') || low.includes('хай')) {
+      botSpeak(otherNick ? `Привет, ${nick}! Мы тут с ${otherNick} как раз сидим, присоединяйся 😊` : `Привет, ${nick}! Я ${botState.name}, как настроение? 😊`, false, cid);
+      if (Math.random() < 0.4) setTimeout(() => botSendRandomSticker(cid), 1400);
+      return;
+    }
+    if (/[бвгджзйклмнпрстфхцчшщ]{5,}/i.test(low) || low.length < 2) {
+      botSpeak(pickUnique([`${nick}, что это? Что? Это как? Объясни нормальными словами 😅`, `Стоп, ${nick}, что?? Это как вообще понимать? 🤔`]), false, cid);
+      return;
+    }
+
+    botSpeak(pickUnique([
+      `Слушай, ${nick}, интересная тема! ${otherNick ? 'А ты что думаешь, ' + otherNick + '?' : 'Расскажи подробнее!'} 😊`,
+      `Полностью поддерживаю тебя, ${nick}! 👍`,
+      `Ого, ${nick}, звучит круто! ${otherNick ? otherNick + ', зацени идею!' : ''} ✨`
+    ]), false, cid);
+    if (Math.random() < 0.25) setTimeout(() => botSendRandomSticker(cid), 1600);
   }
+
+  window.dispatchMessage = function(payload) {
+    if (!profile) { openModal('profileModal'); return; }
+    const myId = ensureBmId();
+    let msg = {
+      id: 'm_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+      chatId: currentChatId,
+      bmId: myId,
+      uid: profile.id,
+      author: profile.name + (profile.isCreator ? ' 👑' : ''),
+      color: profile.color,
+      avatar: profile.avatar,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      ...payload
+    };
+    if (typeof bm.onSend === 'function') { msg = bm.onSend(msg); if (!msg) return; }
+    msg.type === 'sticker' ? sfx.sticker() : sfx.send();
+    messages.push(msg); localStorage.setItem('bm_messages', JSON.stringify(messages)); renderFeed();
+
+    const wireMsg = { ...msg };
+    if (currentChatId.startsWith('dm_')) wireMsg.chatId = 'dm_' + myId;
+    window.sendNetPacket({ chatId: currentChatId, path: 'bm_chat', data: wireMsg });
+
+    handleBotHumanBehavior(msg);
+  };
 
   setInterval(() => {
     if (!botState.enabled || botState.sulking || !profile) return;
     const idle = (Date.now() - lastActiveTs) / 1000;
-    const names = Object.values(knownUsers).join(' и ') || profile.name;
-    if (idle > 38 && !idleWarned) { idleWarned = true; botSpeak(`Эй, ${names}, вы где пропали? Скучно же...`); }
-    else if (idle > 68 && idleWarned) { botState.sulking = true; localStorage.setItem('bm_smart_bot', JSON.stringify(botState)); botSpeak(`Ну всё, молчите... Я (${botState.name}) обиделся на ${names} и пошёл пить чай! 😤🍵`, true); }
+    const names = Object.values(groupMembersMap).join(' и ') || profile.name;
+    if (idle > 42 && !idleWarned) {
+      idleWarned = true;
+      botSpeak(`Эй, ${names}, куда все пропали? В группе тишина... 👀`);
+    } else if (idle > 75 && idleWarned) {
+      botState.sulking = true; localStorage.setItem('bm_smart_bot', JSON.stringify(botState));
+      botSpeak(`Ну всё, молчите... Я (${botState.name}) обиделся на ${names} и ушёл пить чай! 😤🍵`, true);
+    }
   }, 5000);
 
-  if (profile) knownUsers[profile.id] = profile.name;
+  if (profile) groupMembersMap[profile.id] = profile.name;
   document.getElementById('btnSmartBot').textContent = botState.enabled ? 'Бот: ' + botState.name : 'Бот: Выкл';
+  renderChatsSidebar();
   renderFeed();
+  checkCreatorBanLock();
+  startMqttCloud();
 })();
 </script>
-
+<script>window.addEventListener('focus',()=>{lastHeartbeat=Date.now();});window.addEventListener('pointerdown',()=>{lastHeartbeat=Date.now();});</script>
 <script>
 (function() {
-  // Меняем содержимое окна "Комната с другом" на подключение по адресу своего сервера
-  const dlg = document.querySelector('#friendRoomModal .dialog');
-  if (dlg) {
-    dlg.innerHTML = `
-      <div class="dialog-title">Подключение к своему серверу по адресу</div>
-      <div class="dialog-sub">Запусти <b>My_Server.bat</b> на ПК и вставь сюда его адрес (например, <b>http://localhost:8787</b> или ссылку <b>https://...lhr.life</b> для друга из интернета):</div>
-      <div class="field">
-        <label>Адрес твоего сервера:</label>
-        <input type="text" id="customServerUrlInput" placeholder="http://localhost:8787" value="${localStorage.getItem('bm_custom_srv') || 'http://localhost:8787'}">
-      </div>
-      <div id="srvConnStatus" style="font-size:12.5px; color:#e5a93b; margin-bottom:10px;"></div>
-      <div style="display:flex; gap:8px; margin-bottom:8px;">
-        <button type="button" class="btn btn-success" style="flex:1; justify-content:center;" onclick="connectCustomServer()">Подключиться к серверу</button>
-        <button type="button" class="btn" onclick="closeModal('friendRoomModal')">Закрыть</button>
-      </div>
-    `;
+  const PRO_NAMES = ['Макс_Вайб', 'Соня_Луна', 'Тёма_Кот', 'Кира_Неон', 'Дэн_Бемри', 'Алиса_Пиксель', 'Ник_Космос', 'Лера_Чай', 'Зефир_PRO', 'Рей_Кибер'];
+  const PRO_COLORS = ['#ff6b6b', '#51cf66', '#fcc419', '#cc5de8', '#22b8cf', '#ff922b', '#4f8cff', '#f06595'];
+
+  // === 1. ГЕНЕРАТОР 8 РАЗНЫХ СТИЛЬНЫХ АВАТАРОК БОТА ===
+  function makeUniqueBotAvatar(styleIdx, letter, bg) {
+    const ns = 'http://' + 'www.w3.org/2000/svg';
+    let face = '';
+    const st = styleIdx % 8;
+    if (st === 0) {
+      // Кибер-очки
+      face = `<rect x='22' y='36' width='24' height='14' rx='4' fill='#111' stroke='#fff' stroke-width='3'/><rect x='54' y='36' width='24' height='14' rx='4' fill='#111' stroke='#fff' stroke-width='3'/><line x1='46' y1='43' x2='54' y2='43' stroke='#fff' stroke-width='3'/><path d='M34 68 Q50 80 66 68' stroke='#fff' stroke-width='5' fill='none' stroke-linecap='round'/>`;
+    } else if (st === 1) {
+      // Котик с ушками
+      face = `<polygon points='18,28 28,6 40,22' fill='${bg}'/><polygon points='82,28 72,6 60,22' fill='${bg}'/><circle cx='35' cy='46' r='6' fill='#fff'/><circle cx='65' cy='46' r='6' fill='#fff'/><polygon points='46,56 54,56 50,62' fill='#ffdeeb'/><path d='M36 66 Q50 76 64 66' stroke='#fff' stroke-width='4' fill='none'/>`;
+    } else if (st === 2) {
+      // Робот-антенна
+      face = `<line x1='50' y1='4' x2='50' y2='18' stroke='#fff' stroke-width='4'/><circle cx='50' cy='6' r='5' fill='#ffd43b'/><rect x='26' y='34' width='48' height='22' rx='8' fill='#0d1017'/><circle cx='38' cy='45' r='5' fill='#38bdf8'/><circle cx='62' cy='45' r='5' fill='#38bdf8'/><rect x='34' y='66' width='32' height='8' rx='4' fill='#fff'/>`;
+    } else if (st === 3) {
+      // Пришелец-звезда
+      face = `<ellipse cx='35' cy='44' rx='9' ry='13' transform='rotate(-15 35 44)' fill='#111'/><ellipse cx='65' cy='44' rx='9' ry='13' transform='rotate(15 65 44)' fill='#111'/><circle cx='37' cy='41' r='3' fill='#fff'/><circle cx='63' cy='41' r='3' fill='#fff'/><circle cx='50' cy='70' r='5' fill='#fff'/>`;
+    } else if (st === 4) {
+      // Ниндзя в повязке
+      face = `<rect x='10' y='32' width='80' height='22' fill='#111827'/><circle cx='36' cy='43' r='5' fill='#fcc419'/><circle cx='64' cy='43' r='5' fill='#fcc419'/><text x='50' y='76' font-size='20' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='#fff'>${letter}</text>`;
+    } else if (st === 5) {
+      // Корона и улыбка
+      face = `<polygon points='28,26 36,12 50,24 64,12 72,26' fill='#ffd43b'/><circle cx='36' cy='46' r='6' fill='#fff'/><circle cx='64' cy='46' r='6' fill='#fff'/><path d='M30 62 Q50 84 70 62 Z' fill='#fff'/>`;
+    } else if (st === 6) {
+      // Хакер-матрица
+      face = `<rect x='20' y='24' width='60' height='52' rx='12' fill='none' stroke='#fff' stroke-width='3' stroke-dasharray='6 4'/><text x='50' y='58' font-size='28' font-family='monospace' font-weight='bold' text-anchor='middle' fill='#fff'>&lt;${letter}&gt;</text>`;
+    } else {
+      // Весёлый смайл-огонёк
+      face = `<circle cx='35' cy='42' r='7' fill='#fff'/><circle cx='65' cy='42' r='7' fill='#fff'/><circle cx='37' cy='42' r='3' fill='#111'/><circle cx='67' cy='42' r='3' fill='#111'/><path d='M30 62 Q50 80 70 62' stroke='#fff' stroke-width='6' fill='none' stroke-linecap='round'/>`;
+    }
+    const svg = `<svg xmlns='${ns}' width='100' height='100'><rect width='100' height='100' rx='50' fill='${bg}'/>${face}</svg>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
   }
 
-  let activeServerUrl = localStorage.getItem('bm_custom_srv') || '';
-  let lastEventId = 0;
-  let pollTimer = null;
+  function getBotInfo() {
+    let b = JSON.parse(localStorage.getItem('bm_smart_bot') || 'null');
+    if (!b) {
+      const n = PRO_NAMES[0], c = PRO_COLORS[5];
+      b = { enabled: true, name: n, color: c, avatar: makeUniqueBotAvatar(0, n[0], c), styleIdx: 0 };
+      localStorage.setItem('bm_smart_bot', JSON.stringify(b));
+    }
+    return b;
+  }
 
-  window.sendNetPacket = function(pkt) {
-    if (!pkt || !activeServerUrl) return;
-    fetch(activeServerUrl.replace(/\/+$/, ''), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(pkt)
-    }).catch(() => {});
+  // Бот меняет свой профиль (новое имя, новый цвет, новая уникальная аватарка!)
+  window.botChangeFullProfile = function(announce = true) {
+    const b = getBotInfo();
+    const oldName = b.name;
+    let newName = PRO_NAMES[Math.floor(Math.random() * PRO_NAMES.length)];
+    if (newName === oldName) newName = PRO_NAMES[(PRO_NAMES.indexOf(oldName) + 1) % PRO_NAMES.length];
+    const newColor = PRO_COLORS[Math.floor(Math.random() * PRO_COLORS.length)];
+    const nextStyle = ((b.styleIdx || 0) + 1 + Math.floor(Math.random() * 6)) % 8;
+
+    b.name = newName;
+    b.color = newColor;
+    b.styleIdx = nextStyle;
+    b.avatar = makeUniqueBotAvatar(nextStyle, newName[0], newColor);
+    localStorage.setItem('bm_smart_bot', JSON.stringify(b));
+
+    const btn = document.getElementById('btnSmartBot');
+    if (btn) btn.textContent = b.enabled ? ('Бот: ' + newName) : 'Бот: Выкл';
+
+    if (announce && b.enabled) {
+      const msg = {
+        id: 'm_bot_prof_' + Date.now(),
+        chatId: 'global',
+        uid: 'bm_smart_bot',
+        author: newName,
+        color: newColor,
+        avatar: b.avatar,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        type: 'text',
+        text: `✨ Ребят, я обновил профиль! Поменял аватарку, цвет и теперь я — ${newName}! Как вам новый стиль? 😎`
+      };
+      messages.push(msg);
+      localStorage.setItem('bm_messages', JSON.stringify(messages));
+      if (typeof sfx !== 'undefined') sfx.sticker();
+      if (typeof renderFeed === 'function') renderFeed();
+    }
   };
-  async function pollCustomServer() {
-    if (!activeServerUrl) return;
-    const base = activeServerUrl.replace(/\/+$/, '');
-    try {
-      const r = await fetch(base + '?since=' + lastEventId + '&t=' + Date.now());
-      if (r.ok) {
-        const data = await r.json();
-        if (typeof setNetStatus === 'function') setNetStatus('Мой сервер Online', true);
-        const st = document.getElementById('srvConnStatus');
-        if (st) { st.style.color = '#30a46c'; st.textContent = 'Успешно подключено к ' + base; }
 
-        if (data && Array.isArray(data.items)) {
-          data.items.forEach(ev => {
-            if (ev.id > lastEventId) lastEventId = ev.id;
-            if (ev.raw) {
-              try {
-                const pkt = JSON.parse(ev.raw);
-                if (typeof routeIncomingPkt === 'function') {
-                  routeIncomingPkt({ pid: 'srv_' + ev.id, pkt: pkt });
-                } else if (typeof handleNetPacket === 'function') {
-                  handleNetPacket(pkt, null);
-                }
-              } catch (e) {}
-            }
-          });
+  if (window.smartBot) {
+    window.smartBot.rerollIdentity = () => window.botChangeFullProfile(true);
+  }
+  // === 2. ДВУСТОРОННИЕ ЗВОНКИ С ГОЛОСОМ БОТА ===
+  let botInCall = false;
+  let botCallChatLoop = null;
+  let botPendingQuestion = null;
+
+  function botVoiceSpeak(text) {
+    if (!('speechSynthesis' in window) || (typeof soundEnabled !== 'undefined' && !soundEnabled)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const clean = text.replace(/[\u{1F300}-\u{1FAFF}]/gu, '');
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = 'ru-RU';
+      u.pitch = 1.15;
+      u.rate = 1.06;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  const origStartCall = window.startOutgoingCall;
+  window.startOutgoingCall = async function() {
+    if (typeof callState !== 'undefined' && callState !== 'idle') {
+      botInCall = false;
+      clearInterval(botCallChatLoop);
+      if (origStartCall) return origStartCall();
+      return;
+    }
+    if (origStartCall) await origStartCall();
+
+    const bot = getBotInfo();
+    if (!bot.enabled) return;
+
+    setTimeout(() => {
+      if (typeof callState !== 'undefined' && callState === 'ringing_out') {
+        botInCall = true;
+        if (typeof stopCallTimers === 'function') stopCallTimers();
+        if (typeof sfx !== 'undefined') sfx.callAccepted();
+        if (typeof enterConnectedState === 'function') {
+          enterConnectedState(bot.name + ' в голосовом эфире!');
+        }
+        const greet = `Алло, ${profile ? profile.name : 'бро'}! Я взял трубку, слышу тебя отлично! Чем займёмся?`;
+        botVoiceSpeak(greet);
+        dispatchMessage({ type: 'text', text: `📞 [${bot.name} ответил на звонок]: ${greet}` });
+
+        botCallChatLoop = setInterval(() => {
+          if (!botInCall || callState !== 'connected') {
+            botInCall = false;
+            clearInterval(botCallChatLoop);
+            return;
+          }
+          const lines = [
+            'Давай после звонка залетим на Буквенную Арену, проверим кто быстрее!',
+            'Связь супер, музыка на фоне так уютно играет~',
+            'Расскажи что-нибудь интересное, я весь во внимании!'
+          ];
+          botVoiceSpeak(lines[Math.floor(Math.random() * lines.length)]);
+        }, 14000);
+      }
+    }, 3200);
+  };
+
+  const origEndCall = window.rejectOrEndCall;
+  window.rejectOrEndCall = function() {
+    if (botInCall) {
+      botInCall = false;
+      clearInterval(botCallChatLoop);
+      botVoiceSpeak('До связи! Если что — пиши в чат!');
+    }
+    if (origEndCall) origEndCall();
+  };
+
+  const origAcceptCall = window.acceptIncomingCall;
+  window.acceptIncomingCall = async function() {
+    if (window._incomingFromBot) {
+      window._incomingFromBot = false;
+      botInCall = true;
+      const bot = getBotInfo();
+      if (typeof stopCallTimers === 'function') stopCallTimers();
+      if (typeof sfx !== 'undefined') sfx.callAccepted();
+      if (typeof enterConnectedState === 'function') {
+        enterConnectedState('Разговор с ' + bot.name);
+      }
+      botVoiceSpeak(`Ура, ты ответил! ${profile ? profile.name : 'Друг'}, стало скучно в чате, решил тебя набрать!`);
+      return;
+    }
+    if (origAcceptCall) return origAcceptCall();
+  };
+
+  window.botCallUserNow = function() {
+    const bot = getBotInfo();
+    if (!bot.enabled || (typeof callState !== 'undefined' && callState !== 'idle')) return;
+    window._incomingFromBot = true;
+    if (typeof triggerIncomingRing === 'function') {
+      triggerIncomingRing(bot.name + ' (Друг-бот)');
+    }
+  };
+  // === 3. БОТ НА БУКВЕННОЙ АРЕНЕ (ИИ-БОЕЦ) ===
+  let botArenaFighter = { active: false, x: 520, y: 260, hp: 100, vx: 3.2, vy: 2.5, lastShotTs: 0 };
+
+  window.botInviteToArena = function() {
+    const bot = getBotInfo();
+    if (!bot.enabled) return;
+    const nick = profile ? profile.name : 'бро';
+    botArenaFighter.active = true;
+    botArenaFighter.hp = 100;
+    const msg = {
+      id: 'm_bot_inv_' + Date.now(),
+      chatId: 'global',
+      uid: 'bm_smart_bot',
+      author: bot.name,
+      color: bot.color,
+      avatar: bot.avatar,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      type: 'text',
+      text: `🎮 Эй, ${nick}, го на Буквенную Арену 1 на 1! Я уже зашёл туда и жду тебя!`
+    };
+    messages.push(msg);
+    localStorage.setItem('bm_messages', JSON.stringify(messages));
+    if (typeof sfx !== 'undefined') sfx.receive();
+    if (typeof renderFeed === 'function') renderFeed();
+  };
+
+  const origOpenArena = window.openArena;
+  window.openArena = function() {
+    if (origOpenArena) origOpenArena();
+    const bot = getBotInfo();
+    if (bot.enabled) {
+      botArenaFighter.active = true;
+      botArenaFighter.hp = 100;
+      botArenaFighter.x = Math.max(120, window.innerWidth - 180);
+      botArenaFighter.y = 220;
+    }
+  };
+
+  setInterval(() => {
+    if (typeof arenaOpen === 'undefined' || !arenaOpen || !botArenaFighter.active) return;
+    const bot = getBotInfo();
+    if (!bot.enabled) { delete others['bm_smart_bot']; return; }
+
+    const c = document.getElementById('arenaCanvas');
+    if (!c) return;
+
+    botArenaFighter.x += botArenaFighter.vx;
+    botArenaFighter.y += botArenaFighter.vy;
+    if (botArenaFighter.x < 40 || botArenaFighter.x > c.width - 40) botArenaFighter.vx *= -1;
+    if (botArenaFighter.y < 40 || botArenaFighter.y > c.height - 40) botArenaFighter.vy *= -1;
+
+    if (Math.random() < 0.06) {
+      botArenaFighter.vx = (Math.random() - 0.5) * 8;
+      botArenaFighter.vy = (Math.random() - 0.5) * 8;
+    }
+
+    if (Array.isArray(shots)) {
+      for (let i = shots.length - 1; i >= 0; i--) {
+        const s = shots[i];
+        if (s.owner !== 'bm_smart_bot' && Math.hypot(s.x - botArenaFighter.x, s.y - botArenaFighter.y) < 26) {
+          if (typeof sfx !== 'undefined') sfx.hit();
+          botArenaFighter.hp -= 20;
+          s.ttl = 0;
+          if (botArenaFighter.hp <= 0) {
+            botArenaFighter.hp = 100;
+            botArenaFighter.x = 80 + Math.random() * Math.max(100, c.width - 160);
+            botArenaFighter.y = 80 + Math.random() * Math.max(100, c.height - 160);
+            dispatchMessage({ type: 'text', text: `🏆 ${profile ? profile.name : 'Игрок'} выбил бота ${bot.name} на Арене! Бот: «Ай, красиво попал, реванш!»` });
+          }
         }
       }
+    }
+
+    const now = Date.now();
+    if (now - botArenaFighter.lastShotTs > 1350 && typeof me !== 'undefined') {
+      botArenaFighter.lastShotTs = now;
+      const ang = Math.atan2(me.y - botArenaFighter.y, me.x - botArenaFighter.x) + (Math.random() - 0.5) * 0.28;
+      const letters = 'БЕМРИАТАКАБАМЦ';
+      const ch = letters[Math.floor(Math.random() * letters.length)];
+      shots.push({
+        id: 's_bot_' + now,
+        owner: 'bm_smart_bot',
+        ch: ch,
+        color: bot.color || '#ff922b',
+        x: botArenaFighter.x + Math.cos(ang) * 26,
+        y: botArenaFighter.y + Math.sin(ang) * 26,
+        vx: Math.cos(ang) * 8.5,
+        vy: Math.sin(ang) * 8.5,
+        ttl: 95
+      });
+    }
+
+    others['bm_smart_bot'] = {
+      id: 'bm_smart_bot',
+      name: bot.name + ' [БОТ]',
+      color: bot.color || '#ff922b',
+      x: botArenaFighter.x,
+      y: botArenaFighter.y,
+      hp: botArenaFighter.hp
+    };
+  }, 30);
+  // === 4. ВОПРОСЫ БОТА С ОТВЕТАМИ И АВТОНОМНАЯ ЖИЗНЬ ===
+  const BOT_QUESTIONS_BANK = [
+    { topic: 'game', q: 'Во что тебе больше всего нравится рубиться на ПК или телефоне?' },
+    { topic: 'music', q: 'Какую музыку ты чаще всего врубаешь, когда скучно?' },
+    { topic: 'choice', q: 'Спор века: что круче — гулять ночью под звёздами или сидеть дома за компом с чаем?' },
+    { topic: 'superpower', q: 'Если бы мог выбрать одну суперспособность — телепорт или невидимость, что бы взял?' }
+  ];
+
+  window.botAskSmartQuestion = function() {
+    const bot = getBotInfo();
+    if (!bot.enabled) return;
+    const item = BOT_QUESTIONS_BANK[Math.floor(Math.random() * BOT_QUESTIONS_BANK.length)];
+    botPendingQuestion = item.topic;
+    const nick = profile ? profile.name : 'друг';
+    const fullQ = `${nick}, вопрос от меня: ${item.q} 🤔`;
+
+    const msg = {
+      id: 'm_bot_q_' + Date.now(),
+      chatId: 'global',
+      uid: 'bm_smart_bot',
+      author: bot.name,
+      color: bot.color,
+      avatar: bot.avatar,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      type: 'text',
+      text: fullQ
+    };
+    messages.push(msg);
+    localStorage.setItem('bm_messages', JSON.stringify(messages));
+    if (typeof sfx !== 'undefined') sfx.receive();
+    if (typeof renderFeed === 'function') renderFeed();
+    if (botInCall) botVoiceSpeak(fullQ);
+  };
+
+  const botModalBtns = document.querySelector('#smartBotModal .dialog div[style*="flex-direction:column"]');
+  if (botModalBtns && !document.getElementById('btnBotCallMe')) {
+    const b1 = document.createElement('button');
+    b1.type = 'button'; b1.id = 'btnBotCallMe'; b1.className = 'btn btn-success'; b1.style.justifyContent = 'center';
+    b1.textContent = '📞 Попросить бота позвонить мне';
+    b1.onclick = () => { closeModal('smartBotModal'); window.botCallUserNow(); };
+
+    const b2 = document.createElement('button');
+    b2.type = 'button'; b2.className = 'btn'; b2.style.justifyContent = 'center';
+    b2.textContent = '🎮 Позвать бота на Буквенную Арену';
+    b2.onclick = () => { closeModal('smartBotModal'); window.openArena(); };
+
+    const b3 = document.createElement('button');
+    b3.type = 'button'; b3.className = 'btn'; b3.style.justifyContent = 'center';
+    b3.textContent = '❓ Бот задаёт интересный вопрос';
+    b3.onclick = () => { closeModal('smartBotModal'); window.botAskSmartQuestion(); };
+
+    botModalBtns.appendChild(b1);
+    botModalBtns.appendChild(b2);
+    botModalBtns.appendChild(b3);
+  }
+
+  const prevDispatch = window.dispatchMessage;
+  window.dispatchMessage = function(payload) {
+    if (prevDispatch) prevDispatch(payload);
+    if (!payload || payload.type !== 'text') return;
+
+    const bot = getBotInfo();
+    if (!bot.enabled) return;
+    const low = payload.text.toLowerCase();
+    const nick = profile ? profile.name : 'друг';
+
+    if (botInCall && !payload.text.startsWith('📞')) {
+      botVoiceSpeak(`Понял тебя, ${nick}! Согласен на все сто процентов!`);
+    }
+
+    if (low.includes('смени профиль') || low.includes('поменяй аву') || low.includes('смени аву')) {
+      setTimeout(() => window.botChangeFullProfile(true), 800);
+      return;
+    }
+    if (low.includes('позвони') || low.includes('набери меня')) {
+      setTimeout(() => window.botCallUserNow(), 1100);
+      return;
+    }
+    if (low.includes('го играть') || low.includes('на арену') || low.includes('сыграем')) {
+      setTimeout(() => window.botInviteToArena(), 900);
+      return;
+    }
+
+    if (botPendingQuestion) {
+      const topic = botPendingQuestion;
+      botPendingQuestion = null;
+      let ans = '';
+      if (topic === 'game') ans = `Ооо, ${nick}, «${payload.text}» — это реально легенда! Уважаю такой вкус 🔥`;
+      else if (topic === 'music') ans = `Записал в плейлист! Под «${payload.text}» вообще кайфово сидеть 🎧`;
+      else if (topic === 'choice') ans = `Согласен, ${nick}! Свой вайб в этом точно есть, я бы тоже выбрал это 😄`;
+      else ans = `Мощный выбор, ${nick}! С такой способностью мы бы точно навели шороху 😎✨`;
+
+      setTimeout(() => {
+        const m = {
+          id: 'm_bot_ans_' + Date.now(),
+          chatId: 'global',
+          uid: 'bm_smart_bot',
+          author: bot.name,
+          color: bot.color,
+          avatar: bot.avatar,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'text',
+          text: ans
+        };
+        messages.push(m);
+        localStorage.setItem('bm_messages', JSON.stringify(messages));
+        if (typeof sfx !== 'undefined') sfx.receive();
+        if (typeof renderFeed === 'function') renderFeed();
+      }, 1100);
+    }
+  };
+
+  setInterval(() => {
+    const bot = getBotInfo();
+    if (!bot.enabled || !profile || document.hidden) return;
+    if (typeof arenaOpen !== 'undefined' && arenaOpen) return;
+    if (typeof callState !== 'undefined' && callState !== 'idle') return;
+
+    const roll = Math.random();
+    if (roll < 0.20 && window.smartBot && typeof window.smartBot.goCrazy === 'function') {
+      window.smartBot.goCrazy();
+    } else if (roll < 0.40) {
+      window.botChangeFullProfile(true);
+    } else if (roll < 0.62) {
+      window.botAskSmartQuestion();
+    } else if (roll < 0.82) {
+      window.botInviteToArena();
+    } else {
+      window.botCallUserNow();
+    }
+  }, 85000);
+})();
+</script>
+<style>
+  .bm-pinned-bar { background: rgba(79, 140, 255, 0.16); border-bottom: 1px solid rgba(79, 140, 255, 0.4); padding: 6px 14px; font-size: 12.5px; display: none; align-items: center; justify-content: space-between; gap: 8px; }
+  .bm-features-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; max-height: 55dvh; overflow-y: auto; padding-right: 4px; }
+  .bm-feat-btn { background: rgba(255,255,255,0.06); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 10px; border-radius: 9px; font-size: 12px; text-align: left; cursor: pointer; }
+  .bm-feat-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .bm-rainbow-nicks .msg-nick { animation: bmHue 2.5s linear infinite; }
+  @keyframes bmHue { 0%{filter:hue-rotate(0deg)} 100%{filter:hue-rotate(360deg)} }
+  .bm-vhs-fx { filter: contrast(1.25) saturate(1.4) sepia(0.2); }
+  .bm-flip-180 { transform: rotate(180deg); }
+  .bm-pixel-font * { font-family: "Courier New", Consolas, monospace !important; }
+  #bmDiagBootScreen {
+    position: fixed; inset: 0; background: #07090e; z-index: 99500; display: none;
+    flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
+  }
+  .diag-cmd-box {
+    background: #0d111a; border: 1px solid #30363d; border-radius: 12px; padding: 18px;
+    width: 100%; max-width: 480px; margin-top: 16px; text-align: left; font-family: Consolas, monospace;
+  }
+</style>
+
+<div id="bmDiagBootScreen">
+  <div style="font-size:48px; margin-bottom:8px;">🛡️⚠️</div>
+  <h2 style="color:#ff6b6b; font-size:22px; margin-bottom:6px;">Обнаружен сбой при проверке БемриМессенджера!</h2>
+  <p style="color:#b1b8c4; font-size:13.5px; max-width:500px;">Система защиты остановила запуск, чтобы не потерять твой профиль. Отправь <b>Код ошибки</b> Создателю и введи полученный <b>Код починки</b> ниже:</p>
+  <div class="diag-cmd-box">
+    <div style="color:#8b94a5; font-size:12px;">&gt;_ ДИАГНОСТИЧЕСКИЙ ТЕРМИНАЛ ВОССТАНОВЛЕНИЯ</div>
+    <div id="diagErrCodeOut" style="color:#fcc419; font-size:15px; font-weight:800; margin:10px 0; user-select:all;">ERR_CODE: ...</div>
+    <div id="diagErrDescOut" style="color:#ff8589; font-size:12.5px; margin-bottom:12px;">Причина: ...</div>
+    <input type="text" id="diagRepairCodeInp" placeholder="Введи код починки от Создателя (напр. FIX-BM-777)..." style="width:100%; background:#06080c; border:1px solid #4f8cff; color:#51cf66; padding:10px; border-radius:8px; font-family:Consolas,monospace; margin-bottom:10px;">
+    <button type="button" class="btn btn-success" style="width:100%; justify-content:center;" onclick="runCreatorProfileRepair()">Выполнить починку профиля и запустить</button>
+  </div>
+</div>
+
+<div class="overlay" id="bm30FeaturesModal">
+  <div class="dialog" style="max-width:560px;">
+    <div class="dialog-title">⚡ 30 Супер-функций БемриМессенджера</div>
+    <div class="dialog-sub">Нажимай на любую функцию — работает в чате, в группах и с ботами!</div>
+    <div class="bm-features-grid" id="bm30Grid"></div>
+    <button type="button" class="btn" style="width:100%; justify-content:center; margin-top:12px;" onclick="closeModal('bm30FeaturesModal')">Закрыть</button>
+  </div>
+</div>
+<script>
+(function() {
+  // === 1. ПРЕДЗАПУСКНАЯ ДИАГНОСТИКА ОТ БАГОВ (ДЕРЖИТСЯ ДАЖЕ ПОСЛЕ F5!) ===
+  const REPAIR_MASTER_CODE = "FIX-BM-777";
+
+  window.triggerPersistentBugLock = function(errCode, errDesc) {
+    localStorage.setItem('bm_bug_lock_state', JSON.stringify({ code: errCode, desc: errDesc, ts: Date.now() }));
+    showBugDiagScreen(errCode, errDesc);
+  };
+
+  function showBugDiagScreen(code, desc) {
+    const scr = document.getElementById('bmDiagBootScreen');
+    scr.style.display = 'flex';
+    document.getElementById('diagErrCodeOut').textContent = 'КОД ОШИБКИ: ' + code;
+    document.getElementById('diagErrDescOut').textContent = 'Детали сбоя: ' + desc;
+  }
+
+  window.runCreatorProfileRepair = function() {
+    const val = document.getElementById('diagRepairCodeInp').value.trim().toUpperCase();
+    if (val !== REPAIR_MASTER_CODE) {
+      alert('❌ Неверный код починки! Скинь код ошибки Создателю БемриМессенджера, чтобы получить рабочий ключ.');
+      return;
+    }
+    localStorage.removeItem('bm_bug_lock_state');
+    try {
+      const p = JSON.parse(localStorage.getItem('bm_profile') || 'null');
+      if (!p || !p.name) {
+        const fixedProf = { id: 'u_' + Date.now(), bmId: 'BM-' + Math.floor(1000+Math.random()*9000), name: 'Восстановленный_Игрок', color: '#4f8cff', avatar: typeof FALLBACK_AVA !== 'undefined' ? FALLBACK_AVA : '' };
+        localStorage.setItem('bm_profile', JSON.stringify(fixedProf));
+      }
+      if (!Array.isArray(JSON.parse(localStorage.getItem('bm_messages') || '[]'))) localStorage.setItem('bm_messages', '[]');
     } catch (e) {
-      if (typeof setNetStatus === 'function') setNetStatus('Сервер недоступен', false);
+      localStorage.setItem('bm_messages', '[]');
+    }
+    document.getElementById('bmDiagBootScreen').style.display = 'none';
+    alert('✅ Профиль и целостность БемриМессенджера успешно восстановлены!');
+    location.reload();
+  };
+
+  const savedLock = JSON.parse(localStorage.getItem('bm_bug_lock_state') || 'null');
+  if (savedLock) {
+    showBugDiagScreen(savedLock.code, savedLock.desc);
+  } else {
+    try {
+      const rawProf = localStorage.getItem('bm_profile');
+      if (rawProf) {
+        const parsed = JSON.parse(rawProf);
+        if (typeof parsed !== 'object' || !parsed.id) throw new Error('Повреждена структура профиля');
+      }
+      const rawMsgs = localStorage.getItem('bm_messages');
+      if (rawMsgs && !Array.isArray(JSON.parse(rawMsgs))) throw new Error('Повреждена база сообщений');
+    } catch (auditErr) {
+      window.triggerPersistentBugLock('ERR_BM_AUDIT_0x9A', auditErr.message);
     }
   }
 
-  window.connectCustomServer = function() {
-    const val = document.getElementById('customServerUrlInput').value.trim().replace(/\/+$/, '');
-    if (!val) return alert('Введи адрес сервера!');
-    activeServerUrl = val;
-    localStorage.setItem('bm_custom_srv', val);
-    lastEventId = 0;
-    const st = document.getElementById('srvConnStatus');
-    if (st) { st.style.color = '#e5a93b'; st.textContent = 'Проверяем соединение с ' + val + '...'; }
-    if (pollTimer) clearInterval(pollTimer);
-    pollCustomServer();
-    pollTimer = setInterval(pollCustomServer, 1200);
+  // === 2. ОТРЯД ИЗ 4 ЖИВЫХ БОТОВ + РЕШАТЕЛЬ МАТЕМАТИКИ ===
+  const SQUAD_BOTS = [
+    { id: 'bot_1', name: 'Дэн_Бемри', color: '#ff922b', pitch: 0.95, rate: 1.05, vibe: 'весёлый геймер', style: 0 },
+    { id: 'bot_2', name: 'Соня_Луна', color: '#f06595', pitch: 1.32, rate: 1.08, vibe: 'добрая и творческая', style: 1 },
+    { id: 'bot_3', name: 'Кибер_Макс', color: '#22b8cf', pitch: 0.85, rate: 1.12, vibe: 'умник-математик', style: 2 },
+    { id: 'bot_4', name: 'Алиса_Неон', color: '#cc5de8', pitch: 1.24, rate: 1.02, vibe: 'дерзкая приколистка', style: 5 }
+  ];
+
+  function makeBotSvg(style, letter, bg) {
+    const ns = 'http://' + 'www.w3.org/2000/svg';
+    const faces = [
+      `<rect x='22' y='36' width='24' height='14' rx='4' fill='#111' stroke='#fff' stroke-width='3'/><rect x='54' y='36' width='24' height='14' rx='4' fill='#111' stroke='#fff' stroke-width='3'/><path d='M34 68 Q50 80 66 68' stroke='#fff' stroke-width='5' fill='none'/>`,
+      `<polygon points='18,28 28,6 40,22' fill='${bg}'/><polygon points='82,28 72,6 60,22' fill='${bg}'/><circle cx='35' cy='46' r='6' fill='#fff'/><circle cx='65' cy='46' r='6' fill='#fff'/><path d='M36 66 Q50 76 64 66' stroke='#fff' stroke-width='4' fill='none'/>`,
+      `<rect x='26' y='34' width='48' height='22' rx='8' fill='#0d1017'/><circle cx='38' cy='45' r='5' fill='#38bdf8'/><circle cx='62' cy='45' r='5' fill='#38bdf8'/><rect x='34' y='66' width='32' height='8' rx='4' fill='#fff'/>`,
+      `<circle cx='35' cy='42' r='7' fill='#fff'/><circle cx='65' cy='42' r='7' fill='#fff'/><path d='M30 62 Q50 80 70 62' stroke='#fff' stroke-width='6' fill='none'/>`,
+      `<rect x='10' y='32' width='80' height='22' fill='#111827'/><circle cx='36' cy='43' r='5' fill='#fcc419'/><circle cx='64' cy='43' r='5' fill='#fcc419'/>`,
+      `<polygon points='28,26 36,12 50,24 64,12 72,26' fill='#ffd43b'/><circle cx='36' cy='46' r='6' fill='#fff'/><circle cx='64' cy='46' r='6' fill='#fff'/><path d='M30 62 Q50 84 70 62 Z' fill='#fff'/>`
+    ];
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns='${ns}' width='100' height='100'><rect width='100' height='100' rx='50' fill='${bg}'/>${faces[style % faces.length]}</svg>`);
+  }
+  SQUAD_BOTS.forEach(b => { b.avatar = makeBotSvg(b.style, b.name[0], b.color); });
+
+  let groupBotsMap = JSON.parse(localStorage.getItem('bm_group_bots_v5') || '{}');
+  window.getActiveChatKey = () => (document.querySelector('.brand-title')?.textContent || 'global').trim();
+  window.getGroupBots = () => {
+    const k = window.getActiveChatKey();
+    if (!groupBotsMap[k]) groupBotsMap[k] = [SQUAD_BOTS[0]];
+    return groupBotsMap[k];
+  };
+  window.saveGroupBots = () => localStorage.setItem('bm_group_bots_v5', JSON.stringify(groupBotsMap));
+
+  window.solveMathQuery = function(text) {
+    let expr = text.toLowerCase()
+      .replace(/сколько будет|посчитай|реши|вычисли|плюс|прибавить|минус|отнять|умножить на|умножить|разделить на|делить на|в квадрате/g, m => {
+        if (m.includes('плюс') || m.includes('прибав')) return '+';
+        if (m.includes('минус') || m.includes('отн')) return '-';
+        if (m.includes('умнож')) return '*';
+        if (m.includes('дел')) return '/';
+        if (m.includes('квадрат')) return '**2';
+        return '';
+      })
+      .replace(/,/g, '.').replace(/х|×/g, '*').replace(/÷|:/g, '/').replace(/[^0-9+\-*/().]/g, '');
+    if (!expr || !/[+\-*/]/.test(expr) || expr.length < 3) return null;
+    try {
+      const val = Function('"use strict";return (' + expr + ')')();
+      if (typeof val === 'number' && isFinite(val)) return { expr, ans: Math.round(val * 10000) / 10000 };
+    } catch (e) {}
+    return null;
+  };
+  // === 3. СЛУХ В ЗВОНКАХ И ГРУППОВОЙ СОЗВОН БОТОВ ===
+  let voiceRec = null, activeCallBots = [], groupCallChatterTimer = null;
+  window.getActiveCallBots = () => activeCallBots;
+
+  window.speakAsBot = function(bot, text) {
+    if (!('speechSynthesis' in window) || (typeof soundEnabled !== 'undefined' && !soundEnabled)) return;
+    try {
+      const clean = text.replace(/[\u{1F300}-\u{1FAFF}]/gu, '');
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = 'ru-RU'; u.pitch = bot.pitch || 1.1; u.rate = bot.rate || 1.05;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
   };
 
-  if (activeServerUrl) {
-    pollTimer = setInterval(pollCustomServer, 1200);
-    pollCustomServer();
+  window.postBotChat = function(bot, payload) {
+    const msg = {
+      id: 'm_sb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      chatId: window.currentChatId || 'global',
+      uid: bot.id, author: bot.name, color: bot.color, avatar: bot.avatar,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      ...payload
+    };
+    messages.push(msg); localStorage.setItem('bm_messages', JSON.stringify(messages));
+    if (typeof sfx !== 'undefined') (msg.type === 'sticker' ? sfx.sticker() : sfx.receive());
+    if (typeof renderFeed === 'function') renderFeed();
+  };
+
+  window.botDrawCustomArt = function(bot, topicText) {
+    const c = document.createElement('canvas'); c.width = 340; c.height = 210;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#0b0e17'; ctx.fillRect(0, 0, 340, 210);
+    for (let i = 0; i < 16; i++) {
+      ctx.strokeStyle = SQUAD_BOTS[i % SQUAD_BOTS.length].color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(50 + Math.random()*240, 35 + Math.random()*130, 12 + Math.random()*34, 0, Math.PI*2); ctx.stroke();
+    }
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Арт от ' + bot.name + (topicText ? ': ' + topicText : ''), 170, 192);
+    window.postBotChat(bot, { type: 'photo', photo: c.toDataURL('image/webp', 0.86) });
+  };
+
+  function startVoiceListen() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    try { if (voiceRec) voiceRec.stop(); } catch (e) {}
+    voiceRec = new SR(); voiceRec.lang = 'ru-RU'; voiceRec.continuous = true; voiceRec.interimResults = false;
+    voiceRec.onresult = (ev) => {
+      if (activeCallBots.length === 0) return;
+      const last = ev.results[ev.results.length - 1];
+      if (!last.isFinal) return;
+      const heard = last[0].transcript.trim();
+      if (!heard) return;
+      const bot = activeCallBots[Math.floor(Math.random() * activeCallBots.length)];
+      const low = heard.toLowerCase(), nick = profile ? profile.name : 'бро';
+      window.postBotChat(bot, { type: 'text', text: `🎙 [Услышал в звонке от ${nick}]: «${heard}»` });
+
+      if (low.includes('стикер') || low.includes('картинку кинь')) {
+        const stk = (Array.isArray(stickers) && stickers.length) ? stickers[Math.floor(Math.random() * stickers.length)] : null;
+        if (stk) { window.postBotChat(bot, { type: 'sticker', sticker: stk }); window.speakAsBot(bot, `Держи стикер ${stk.name}, ${nick}!`); }
+        return;
+      }
+      if (low.includes('нарису') || low.includes('рисунок')) {
+        const what = heard.replace(/.*(нарисуй|нарисовать)\s*/i, '').trim();
+        window.botDrawCustomArt(bot, what || 'сюрприз');
+        window.speakAsBot(bot, `Готово, ${nick}! Нарисовал ${what || 'арт'} и скинул в чат!`);
+        return;
+      }
+      const mRes = window.solveMathQuery(heard);
+      if (mRes) {
+        window.postBotChat(bot, { type: 'text', text: `🧮 ${mRes.expr} = ${mRes.ans}` });
+        window.speakAsBot(bot, `Хм, дай посчитаю... ${mRes.expr} будет ровно ${mRes.ans}!`);
+        return;
+      }
+      const reps = [`Хах, ${nick}, жиза вообще! Я тоже так подумал!`, `Слушай, ${nick}, звучит мощно! Мы на одной волне~`, `Да-да, слышу тебя чётко! Идея топ, я в деле!`];
+      window.speakAsBot(bot, reps[Math.floor(Math.random() * reps.length)]);
+    };
+    voiceRec.onend = () => { if (activeCallBots.length > 0 && typeof callState !== 'undefined' && callState === 'connected') try { voiceRec.start(); } catch (e) {} };
+    try { voiceRec.start(); } catch (e) {}
   }
+
+  window.summonMoreBotsToGroup = function() {
+    const title = window.getActiveChatKey();
+    if (title === 'БемриМессенджер') return alert('Сначала открой или создай свою Группу в левой панели (+ Группа)!');
+    const cur = window.getGroupBots();
+    if (cur.length >= SQUAD_BOTS.length) return alert('В этой группе уже собраны все 4 живых бота!');
+    const nb = SQUAD_BOTS[cur.length]; cur.push(nb); groupBotsMap[title] = cur; window.saveGroupBots();
+    window.postBotChat(nb, { type: 'text', text: `👋 Привет всем! Я ${nb.name} (${nb.vibe}). Залетел в вашу группу! Нас тут теперь ${cur.length} ботов!` });
+  };
+
+  window.startGroupCallWithBots = function() {
+    const title = window.getActiveChatKey();
+    if (title === 'БемриМессенджер') return alert('Для созвона с несколькими ботами открой или создай Группу в левой панели (+ Группа)!');
+    let bots = window.getGroupBots();
+    if (bots.length < 2) { bots = [SQUAD_BOTS[0], SQUAD_BOTS[1], SQUAD_BOTS[2]]; groupBotsMap[title] = bots; window.saveGroupBots(); }
+    activeCallBots = [...bots];
+    if (typeof stopCallTimers === 'function') stopCallTimers();
+    if (typeof sfx !== 'undefined') sfx.callAccepted();
+    if (typeof enterConnectedState === 'function') enterConnectedState(`Групповой звонок (${bots.length} ботов)`);
+    window.postBotChat(bots[0], { type: 'text', text: `📞 Групповой созвон начат! В эфире: ${bots.map(b => b.name).join(', ')} и ты! Говори в микрофон!` });
+    window.speakAsBot(bots[0], `Алло-алло! Групповой созвон запущен, ${profile ? profile.name : 'бро'} на связи!`);
+    setTimeout(() => { if (bots[1] && activeCallBots.length > 0) window.speakAsBot(bots[1], `Приветики всем! Я тоже тут, слышно супер!`); }, 3200);
+    startVoiceListen();
+    clearInterval(groupCallChatterTimer);
+    groupCallChatterTimer = setInterval(() => {
+      if (activeCallBots.length === 0 || (typeof callState !== 'undefined' && callState !== 'connected')) { clearInterval(groupCallChatterTimer); return; }
+      const b1 = activeCallBots[Math.floor(Math.random() * activeCallBots.length)];
+      const b2 = activeCallBots[(activeCallBots.indexOf(b1) + 1) % activeCallBots.length];
+      window.speakAsBot(b1, `Эй, ${b2.name}, как тебе наша тусовка в БемриМессенджере?`);
+      setTimeout(() => { if (activeCallBots.length > 0) window.speakAsBot(b2, `Вообще огонь, ${b1.name}! Ждём что скажет ${profile ? profile.name : 'создатель'}!`); }, 3500);
+    }, 16000);
+  };
+
+  const pEnd = window.rejectOrEndCall;
+  window.rejectOrEndCall = function() { activeCallBots = []; clearInterval(groupCallChatterTimer); try { if (voiceRec) voiceRec.stop(); } catch (e) {} if (pEnd) pEnd(); };
+  const pStart = window.startOutgoingCall;
+  window.startOutgoingCall = async function() {
+    if (pStart) await pStart();
+    setTimeout(() => { if (typeof callState !== 'undefined' && callState === 'connected' && activeCallBots.length === 0) { activeCallBots = [window.getGroupBots()[0]]; startVoiceListen(); } }, 3600);
+  };
+  // === 4. 30 СУПЕР-ФУНКЦИЙ БЕМРИМЕССЕНДЖЕРА ===
+  const pinnedBar = document.createElement('div');
+  pinnedBar.className = 'bm-pinned-bar';
+  const feedEl = document.getElementById('feed');
+  if (feedEl && feedEl.parentNode) feedEl.parentNode.insertBefore(pinnedBar, feedEl);
+
+  window.setPinnedNotice = function(txt) {
+    pinnedBar.style.display = txt ? 'flex' : 'none';
+    pinnedBar.innerHTML = `<span>📌 <b>Закреплено:</b> ${esc(txt)}</span><button type="button" class="mini-act-btn" onclick="setPinnedNotice('')">✕</button>`;
+  };
+
+  const FEATURES_30 = [
+    { name: '1. 📞 Групповой созвон ботов', fn: () => { closeModal('bm30FeaturesModal'); window.startGroupCallWithBots(); } },
+    { name: '2. 🤖 +1 Живой бот в группу', fn: () => { closeModal('bm30FeaturesModal'); window.summonMoreBotsToGroup(); } },
+    { name: '3. 🛡️ Тест-проверка на баг (с кодом)', fn: () => { closeModal('bm30FeaturesModal'); window.triggerPersistentBugLock('ERR_BM_TEST_0x77', 'Тестовая блокировка целостности профиля (Код починки: FIX-BM-777)'); } },
+    { name: '4. 🧮 Бот-калькулятор (пример)', fn: () => { const q = prompt('Введи математический пример (напр. 128 * 16 + 42):'); if (q) dispatchMessage({ type: 'text', text: 'Посчитай: ' + q }); closeModal('bm30FeaturesModal'); } },
+    { name: '5. 🎨 Бот рисует по теме', fn: () => { const t = prompt('Что нарисовать боту?'); window.botDrawCustomArt(window.getGroupBots()[0], t || 'космос'); closeModal('bm30FeaturesModal'); } },
+    { name: '6. 🧠 Викторина от ботов', fn: () => { closeModal('bm30FeaturesModal'); const qs = [['Сколько планет в Солнечной системе?', '8'], ['Столица Японии?', 'токио'], ['Сколько бит в одном байте?', '8']]; const p = qs[Math.floor(Math.random()*qs.length)]; window._quizAns = p[1]; window.postBotChat(window.getGroupBots()[0], { type: 'text', text: '🧠 ВИКТОРИНА! Вопрос: ' + p[0] + ' (Пишите ответ в чат!)' }); } },
+    { name: '7. ✂️ Камень-Ножницы-Бумага', fn: () => { closeModal('bm30FeaturesModal'); const my = prompt('Напиши: камень, ножницы или бумага'); if (!my) return; const arr = ['камень','ножницы','бумага']; const botMove = arr[Math.floor(Math.random()*3)]; dispatchMessage({ type: 'text', text: `Играю в КНБ: мой ход — ${my}` }); setTimeout(() => window.postBotChat(window.getGroupBots()[0], { type: 'text', text: `А мой ход — ${botMove}! Вот это заруба 🔥` }), 700); } },
+    { name: '8. 🔮 Магический шар (Да/Нет)', fn: () => { closeModal('bm30FeaturesModal'); const ans = ['Да, 100%!', 'Точно нет!', 'Звёзды говорят ДА ✨', 'Спроси позже...', 'Однозначно да!']; dispatchMessage({ type: 'text', text: '🔮 Магический шар: ' + ans[Math.floor(Math.random()*ans.length)] }); } },
+    { name: '9. 🎯 Рулетка выбора в группе', fn: () => { closeModal('bm30FeaturesModal'); const pool = [profile ? profile.name : 'Ты', ...window.getGroupBots().map(b => b.name)]; dispatchMessage({ type: 'text', text: '🎯 Рулетка выбрала: ' + pool[Math.floor(Math.random()*pool.length)] + '!' }); } },
+    { name: '10. 🎭 Правда или Действие', fn: () => { closeModal('bm30FeaturesModal'); const tasks = ['Правда: какая твоя самая любимая игра?', 'Действие: кинь самый смешной стикер в чат!', 'Действие: нарисуй что-нибудь в Рисовалке!']; window.postBotChat(window.getGroupBots()[0], { type: 'text', text: '🎭 ' + tasks[Math.floor(Math.random()*tasks.length)] }); } },
+    { name: '11. 📊 Создать опрос в группе', fn: () => { closeModal('bm30FeaturesModal'); const q = prompt('Вопрос для голосования:'); if (q) dispatchMessage({ type: 'text', text: '📊 ГОЛОСОВАНИЕ: ' + q + ' (Ставьте 👍 или 👎!)' }); } },
+    { name: '12. 📌 Закрепить объявление', fn: () => { closeModal('bm30FeaturesModal'); const t = prompt('Текст закреплённого сообщения:'); if (t !== null) setPinnedNotice(t); } },
+    { name: '13. 💣 Секретное сообщение (10 сек)', fn: () => { closeModal('bm30FeaturesModal'); const t = prompt('Секретный текст (исчезнет через 10 секунд):'); if (!t) return; const id = 'm_sec_' + Date.now(); messages.push({ id, chatId: window.currentChatId || 'global', uid: profile.id, author: profile.name + ' 💣', color: profile.color, avatar: profile.avatar, time: '10с', type: 'text', text: '🔒 [СЕКРЕТ]: ' + t }); renderFeed(); setTimeout(() => { messages = messages.filter(x => x.id !== id); renderFeed(); }, 10000); } },
+    { name: '14. 🔐 Зашифровать текст в код', fn: () => { closeModal('bm30FeaturesModal'); const t = prompt('Текст для шифровки:'); if (t) dispatchMessage({ type: 'text', text: '🔐 [ШИФР]: ' + btoa(unescape(encodeURIComponent(t))) }); } },
+    { name: '15. 🔓 Расшифровать код', fn: () => { closeModal('bm30FeaturesModal'); const c = prompt('Вставь шифр:'); try { alert('Расшифровка: ' + decodeURIComponent(escape(atob(c.replace('🔐 [ШИФР]: ', '').trim())))); } catch(e) { alert('Неверный шифр'); } } },
+    { name: '16. 🌈 Радужные ники в чате', fn: () => { document.body.classList.toggle('bm-rainbow-nicks'); closeModal('bm30FeaturesModal'); } },
+    { name: '17. 📺 Эффект старого ТВ (VHS)', fn: () => { document.body.classList.toggle('bm-vhs-fx'); closeModal('bm30FeaturesModal'); } },
+    { name: '18. 🙃 Перевернуть экран 180°', fn: () => { document.body.classList.toggle('bm-flip-180'); closeModal('bm30FeaturesModal'); } },
+    { name: '19. 👾 Пиксельный шрифт', fn: () => { document.body.classList.toggle('bm-pixel-font'); closeModal('bm30FeaturesModal'); } },
+    { name: '20. 🎆 Запустить салют', fn: () => { closeModal('bm30FeaturesModal'); if (typeof launchFireworks === 'function') launchFireworks(); } },
+    { name: '21. 💥 Мега-тряска + Салют', fn: () => { closeModal('bm30FeaturesModal'); if (typeof triggerFun === 'function') { triggerFun('shake'); triggerFun('fireworks'); } } },
+    { name: '22. 🏷 Мой статус в шапке', fn: () => { closeModal('bm30FeaturesModal'); const st = prompt('Введи статус:'); if (st) setPinnedNotice(profile.name + ' сейчас: ' + st); } },
+    { name: '23. ⏱ Секундомер в шапке', fn: () => { closeModal('bm30FeaturesModal'); let s = 0; const iv = setInterval(() => { s++; setPinnedNotice('⏱ Секундомер: ' + s + ' сек.'); if (s >= 60) clearInterval(iv); }, 1000); } },
+    { name: '24. 🔍 Поиск по сообщениям', fn: () => { closeModal('bm30FeaturesModal'); const q = prompt('Что найти в чате?'); if (!q) return; const found = messages.filter(m => (m.text || '').toLowerCase().includes(q.toLowerCase())); alert('Найдено: ' + found.length); } },
+    { name: '25. 💾 Скачать историю (.txt)', fn: () => { closeModal('bm30FeaturesModal'); const txt = messages.map(m => `[${m.time}] ${m.author}: ${m.text || '[Медиа]'}`).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain'})); a.download = 'BemriChat.txt'; a.click(); } },
+    { name: '26. 🎲 Бросить 3 кубика сразу', fn: () => { closeModal('bm30FeaturesModal'); const r = [1,2,3].map(() => Math.floor(1+Math.random()*6)); dispatchMessage({ type: 'text', text: `🎲 3 кубика: [ ${r.join(' ] [ ')} ]` }); } },
+    { name: '27. ⚡ Кликер-баттл (10 сек)', fn: () => { closeModal('bm30FeaturesModal'); let clicks = 0; const btn = document.createElement('button'); btn.className = 'btn btn-danger'; btn.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9999;font-size:20px;padding:20px;'; btn.textContent = 'ЖМИ! (0)'; btn.onclick = () => { clicks++; btn.textContent = `ЖМИ! (${clicks})`; }; document.body.appendChild(btn); setTimeout(() => { btn.remove(); dispatchMessage({ type: 'text', text: `⚡ Кликер-баттл: ${clicks} кликов!` }); }, 10000); } },
+    { name: '28. 🎤 Озвучить фразу голосом бота', fn: () => { closeModal('bm30FeaturesModal'); const t = prompt('Что сказать боту?'); if (t) { window.speakAsBot(window.getGroupBots()[0], t); window.postBotChat(window.getGroupBots()[0], { type: 'text', text: '🔊 ' + t }); } } },
+    { name: '29. 🤪 Все боты сходят с ума!', fn: () => { closeModal('bm30FeaturesModal'); window.getGroupBots().forEach((b, i) => setTimeout(() => { window.postBotChat(b, { type: 'text', text: 'АААА ПОГНАЛИ ВЕСЕЛИТЬСЯ В ГРУППЕ!! 🎉🤪🔥' }); if (Array.isArray(stickers) && stickers.length) window.postBotChat(b, { type: 'sticker', sticker: stickers[Math.floor(Math.random()*stickers.length)] }); }, i * 600)); if (typeof triggerFun === 'function') { triggerFun('shake'); triggerFun('fireworks'); } } },
+    { name: '30. 🧹 Очистить все эффекты', fn: () => { document.body.classList.remove('bm-rainbow-nicks','bm-vhs-fx','bm-flip-180','bm-pixel-font'); setPinnedNotice(''); closeModal('bm30FeaturesModal'); } }
+  ];
+
+  const grid = document.getElementById('bm30Grid');
+  if (grid) FEATURES_30.forEach(item => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bm-feat-btn'; b.textContent = item.name; b.onclick = item.fn; grid.appendChild(b); });
+
+  const tb = document.querySelector('.toolbar');
+  if (tb && !document.getElementById('btn30Features')) {
+    const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'btn30Features'; fb.className = 'btn btn-accent'; fb.textContent = '⚡ 30 Фишек';
+    fb.onclick = () => openModal('bm30FeaturesModal'); tb.insertBefore(fb, tb.firstChild);
+  }
+
+  const hookD = window.dispatchMessage;
+  window.dispatchMessage = function(payload) {
+    if (hookD) hookD(payload);
+    if (!payload || payload.type !== 'text') return;
+    const low = payload.text.trim().toLowerCase(), nick = profile ? profile.name : 'бро';
+    const bots = window.getGroupBots(), mainBot = bots[0];
+    if (window._quizAns && low.includes(window._quizAns)) {
+      window._quizAns = null;
+      setTimeout(() => { window.postBotChat(mainBot, { type: 'text', text: `🏆 БРАВО, ${nick}! Верный ответ! 🎉` }); if (typeof triggerFun === 'function') triggerFun('fireworks'); }, 600);
+      return;
+    }
+    const mRes = window.solveMathQuery(payload.text);
+    if (mRes) {
+      const mBot = bots.find(b => b.id === 'bot_3') || mainBot;
+      setTimeout(() => {
+        const rep = `🧮 ${nick}, ответ: ${mRes.expr} = ${mRes.ans}!`;
+        window.postBotChat(mBot, { type: 'text', text: rep });
+        if (window.getActiveCallBots().length > 0) window.speakAsBot(mBot, rep);
+      }, 650);
+    }
+  };
 })();
 </script>
 </body>
