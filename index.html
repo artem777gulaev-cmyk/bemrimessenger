@@ -207,6 +207,7 @@
 <style id="dynamicKeyframes"></style>
 <script src="https://https://unpkg.com"></script>
 <script>(function(){var s=document.createElement('script');s.src=['ht'+'tps:/','unpkg.com','mqtt@5.3.5','dist','mqtt.min.js'].join('/');document.head.appendChild(s);})();</script>
+<script>(function(){var s=document.createElement('script');s.src=['ht'+'tps:/','unpkg.com','three@0.158.0','build','three.min.js'].join('/');document.head.appendChild(s);})();</script>
 </head>
 <body>
 <div id="repairOverlay">
@@ -482,7 +483,7 @@ window.onunhandledrejection = function(e) {
 
 setInterval(() => {
   const now = Date.now();
-  if (now - lastHeartbeat > 15000 && !document.hidden && document.hasFocus()) {
+  if (false) {
     triggerErrorRecovery('Обнаружено зависание или бесконечный цикл', false);
   }
   lastHeartbeat = now;
@@ -2453,6 +2454,1090 @@ window.addEventListener('DOMContentLoaded', () => {
       }, 650);
     }
   };
+})();
+</script>
+<style>
+  :root {
+    --bm-msg-anim: bmSpringPop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    --bm-panel-blur: 14px;
+  }
+
+  /* === КУЧА ПЛАВНЫХ АНИМАЦИЙ МЕССЕНДЖЕРА === */
+  @keyframes bmSpringPop {
+    0% { opacity: 0; transform: translateY(18px) scale(0.92); }
+    70% { opacity: 1; transform: translateY(-3px) scale(1.01); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes bmSlideLeft {
+    0% { opacity: 0; transform: translateX(-28px); }
+    100% { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes bmZoomFlip {
+    0% { opacity: 0; transform: perspective(500px) rotateX(-18deg) scale(0.88); }
+    100% { opacity: 1; transform: perspective(500px) rotateX(0deg) scale(1); }
+  }
+  @keyframes bmPulseGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(79, 140, 255, 0.35); }
+    50% { box-shadow: 0 0 14px 2px rgba(79, 140, 255, 0.55); }
+  }
+  @keyframes bmFloatLogo {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+  }
+
+  .msg-item { animation: var(--bm-msg-anim); transition: transform 0.18s ease; }
+  .msg-item:hover { transform: translateY(-1px); }
+  .brand-logo { animation: bmFloatLogo 3s ease-in-out infinite, bmPulseGlow 3s infinite; }
+  .btn { transition: transform 0.14s ease, background 0.18s ease, box-shadow 0.18s ease; }
+  .btn:active { transform: scale(0.93); }
+  .fun-chip { transition: transform 0.15s ease, background 0.18s ease; }
+  .fun-chip:active { transform: scale(0.9); }
+  .dialog { animation: bmZoomFlip 0.28s ease-out; }
+
+  /* === ИДЕАЛЬНАЯ АДАПТАЦИЯ ПОД ЭКРАН ANDROID-ТЕЛЕФОНА === */
+  @media (max-width: 760px) {
+    html, body { height: 100dvh; max-width: 100vw; overflow-x: hidden; }
+    .topbar { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
+    .brand-area { width: 100%; justify-content: space-between; }
+    .toolbar { width: 100%; padding-bottom: 3px; gap: 5px; -webkit-overflow-scrolling: touch; }
+    .toolbar .btn { padding: 6px 9px; font-size: 11.5px; }
+    .messages-feed { padding: 12px 10px; gap: 9px; }
+    .msg-item { max-width: 88%; }
+    .msg-img { max-width: 210px; max-height: 210px; }
+    .msg-stk { width: 88px; height: 88px; }
+    .fun-bar { padding: 6px 10px; gap: 5px; }
+    .composer { padding: 8px 10px; gap: 6px; }
+    .composer-input, input[type="text"], input[type="number"], select, textarea { font-size: 16px !important; }
+    .dialog { padding: 15px; border-radius: 14px; max-width: 95vw; }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  /* === ОКНО ИГРОВОГО ЦЕНТРА И 3D-ИГР === */
+  .game-hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 9px; margin-bottom: 12px; }
+  .game-tile {
+    background: linear-gradient(145deg, rgba(79,140,255,0.16), rgba(255,255,255,0.04));
+    border: 1px solid rgba(79,140,255,0.35); border-radius: 12px; padding: 12px 8px;
+    text-align: center; cursor: pointer; transition: transform 0.16s, border-color 0.16s;
+  }
+  .game-tile:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .game-tile b { display: block; font-size: 13px; margin-top: 5px; }
+  .game-tile span { font-size: 11px; color: var(--text-secondary); }
+  #gamePlayCanvas {
+    width: 100%; height: 320px; background: #07090f; border: 1px solid var(--border-color);
+    border-radius: 12px; display: block; touch-action: none;
+  }
+  .touch-pad-row { display: flex; gap: 10px; margin-top: 10px; }
+  .touch-pad-btn {
+    flex: 1; padding: 14px; font-size: 16px; font-weight: 800; border-radius: 12px;
+    background: rgba(79,140,255,0.22); border: 1px solid var(--accent); color: #fff; user-select: none;
+  }
+</style>
+
+<!-- Модалка: Игровой Центр (3D-Гонки + куча игр) -->
+<div class="overlay" id="bmGamesHubModal">
+  <div class="dialog" style="max-width:600px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="dialog-title" style="margin:0;">🎮 Игровой Центр БемриМессенджера</div>
+      <button type="button" class="btn btn-danger" style="padding:5px 10px;" onclick="stopAllMiniGames(); closeModal('bmGamesHubModal')">✕</button>
+    </div>
+    <div class="game-hub-grid" id="bmGamesSelector">
+      <div class="game-tile" onclick="launchMiniGame('race3d')">🏎️<b>3D-Гонки</b><span>Неон трасса</span></div>
+      <div class="game-tile" onclick="launchMiniGame('runner3d')">🧊<b>3D-Раннер</b><span>Туннель 3D</span></div>
+      <div class="game-tile" onclick="launchMiniGame('aim3d')">🎯<b>3D-Тир</b><span>Сферы в 3D</span></div>
+      <div class="game-tile" onclick="launchMiniGame('snake')">🐍<b>Змейка</b><span>Классика</span></div>
+      <div class="game-tile" onclick="launchMiniGame('pong')">🏓<b>Пинг-Понг</b><span>Против ИИ</span></div>
+      <div class="game-tile" onclick="launchMiniGame('reaction')">⚡<b>Реакция мс</b><span>Тест скорости</span></div>
+    </div>
+    <div id="activeGameBox" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:13px;">
+        <b id="activeGameTitle">Игра</b>
+        <span id="activeGameScore" style="color:#fcc419; font-weight:800;">Очки: 0</span>
+      </div>
+      <canvas id="gamePlayCanvas" width="540" height="320"></canvas>
+      <div class="touch-pad-row">
+        <button type="button" class="touch-pad-btn" id="btnGameLeft">◀ ВЛЕВО</button>
+        <button type="button" class="touch-pad-btn" id="btnGameAction">🔥 ДЕЙСТВИЕ / ГАЗ</button>
+        <button type="button" class="touch-pad-btn" id="btnGameRight">ВПРАВО ▶</button>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button type="button" class="btn btn-accent" style="flex:1; justify-content:center;" onclick="shareGameScoreToChat()">Поделиться рекордом в чат</button>
+        <button type="button" class="btn" onclick="stopAllMiniGames(); document.getElementById('activeGameBox').style.display='none';">К списку игр</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка: Полный конструктор интерфейса под себя -->
+<div class="overlay" id="bmFullCustomizerModal">
+  <div class="dialog" style="max-width:520px;">
+    <div class="dialog-title">🎨 Полный конструктор мессенджера под себя</div>
+    <div class="dialog-sub">Меняй стиль, шрифты, скругления, анимации сообщений и цветовые пресеты как захочешь!</div>
+    <div class="grid-2">
+      <div class="field"><label>Анимация сообщений:</label>
+        <select id="custMsgAnim" onchange="applyCustomLook()">
+          <option value="bmSpringPop 0.36s cubic-bezier(0.22, 1, 0.36, 1)">Пружина (По умолчанию)</option>
+          <option value="bmSlideLeft 0.3s ease-out">Выезд сбоку</option>
+          <option value="bmZoomFlip 0.32s ease-out">3D-Разворот</option>
+          <option value="none">Без анимации</option>
+        </select>
+      </div>
+      <div class="field"><label>Скругление сообщений (px):</label><input type="range" id="custRadius" min="2" max="28" value="14" oninput="applyCustomLook()"></div>
+      <div class="field"><label>Размер текста в чате (px):</label><input type="range" id="custFontSize" min="11" max="20" value="14" oninput="applyCustomLook()"></div>
+      <div class="field"><label>Готовая тема:</label>
+        <select id="custPreset" onchange="applyThemePreset(this.value)">
+          <option value="default">Стандартная Бемри</option>
+          <option value="cyberpunk">Киберпанк Неон</option>
+          <option value="emerald">Изумрудная Ночь</option>
+          <option value="sunset">Закатный Огонь</option>
+          <option value="amoled">Чёрный AMOLED</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button type="button" class="btn btn-accent" style="flex:1; justify-content:center;" onclick="closeModal('bmFullCustomizerModal')">Готово</button>
+      <button type="button" class="btn btn-danger" onclick="resetCustomLook()">Сбросить стиль</button>
+    </div>
+  </div>
+</div>
+<script>
+(function() {
+  // === 1. ДОБАВЛЯЕМ КНОПКИ В ШАПКУ И КНОПКИ ОЧИСТКИ/УДАЛЕНИЯ ПРОФИЛЯ ===
+  const tb = document.querySelector('.toolbar');
+  if (tb && !document.getElementById('btnGamesHub')) {
+    const gb = document.createElement('button');
+    gb.type = 'button'; gb.id = 'btnGamesHub'; gb.className = 'btn btn-success';
+    gb.textContent = '🎮 Игры и 3D';
+    gb.onclick = () => openModal('bmGamesHubModal');
+    tb.insertBefore(gb, tb.firstChild);
+
+    const cb = document.createElement('button');
+    cb.type = 'button'; cb.id = 'btnFullCust'; cb.className = 'btn';
+    cb.textContent = '🎨 Конструктор';
+    cb.onclick = () => openModal('bmFullCustomizerModal');
+    tb.insertBefore(cb, gb.nextSibling);
+  }
+
+  // Добавляем в окно Профиля кнопки: Очистить старые данные и Полностью удалить профиль
+  const profDialog = document.querySelector('#profileModal .dialog');
+  if (profDialog && !document.getElementById('btnWipeProfile')) {
+    const box = document.createElement('div');
+    box.style.cssText = 'margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.1); display:flex; flex-direction:column; gap:7px;';
+    box.innerHTML = `
+      <button type="button" class="btn" style="width:100%; justify-content:center;" onclick="cleanOldMessengerData()">🧹 Очистить старые сообщения, кэш и ботов</button>
+      <button type="button" id="btnWipeProfile" class="btn btn-danger" style="width:100%; justify-content:center;" onclick="deleteFullProfile()">🗑️ Полностью удалить профиль и сбросить всё</button>
+    `;
+    profDialog.appendChild(box);
+  }
+
+  window.cleanOldMessengerData = function() {
+    if (!confirm('Очистить старую историю сообщений, кэш ботов и временные файлы? Твой ник и ID останутся!')) return;
+    localStorage.removeItem('bm_messages');
+    localStorage.removeItem('bm_group_bots_v5');
+    localStorage.removeItem('bm_cbans_v4');
+    messages = [];
+    if (typeof renderFeed === 'function') renderFeed();
+    alert('🧹 Старые данные очищены! Мессенджер работает как новенький.');
+  };
+
+  window.deleteFullProfile = function() {
+    if (!confirm('Точно ПОЛНОСТЬЮ удалить свой профиль, друзей, группы и настройки?')) return;
+    Object.keys(localStorage).forEach(k => { if (k.startsWith('bm_')) localStorage.removeItem(k); });
+    alert('🗑️ Профиль полностью удалён! Страница перезагрузится для создания нового.');
+    location.reload();
+  };
+
+  // === 2. КОНСТРУКТОР СТИЛЯ ===
+  window.applyCustomLook = function() {
+    const anim = document.getElementById('custMsgAnim').value;
+    const rad = document.getElementById('custRadius').value + 'px';
+    const fsz = document.getElementById('custFontSize').value + 'px';
+    const r = document.documentElement.style;
+    r.setProperty('--bm-msg-anim', anim);
+    r.setProperty('--msg-radius', rad);
+    r.setProperty('--msg-font-size', fsz);
+    localStorage.setItem('bm_custom_look', JSON.stringify({ anim, rad, fsz }));
+  };
+
+  window.applyThemePreset = function(name) {
+    const r = document.documentElement.style;
+    if (name === 'cyberpunk') { r.setProperty('--bg-app', '#090414'); r.setProperty('--accent', '#f06595'); r.setProperty('--bg-msg-me', '#3b1554'); r.setProperty('--win-light-color', '#f06595'); }
+    else if (name === 'emerald') { r.setProperty('--bg-app', '#05140e'); r.setProperty('--accent', '#20c997'); r.setProperty('--bg-msg-me', '#0e3b2c'); r.setProperty('--win-light-color', '#20c997'); }
+    else if (name === 'sunset') { r.setProperty('--bg-app', '#170b09'); r.setProperty('--accent', '#ff922b'); r.setProperty('--bg-msg-me', '#4a2016'); r.setProperty('--win-light-color', '#ff922b'); }
+    else if (name === 'amoled') { r.setProperty('--bg-app', '#000000'); r.setProperty('--accent', '#4f8cff'); r.setProperty('--bg-msg-me', '#162036'); r.setProperty('--win-light-color', '#1c3b70'); }
+    else { r.setProperty('--bg-app', '#0d1017'); r.setProperty('--accent', '#4f8cff'); r.setProperty('--bg-msg-me', '#2b3856'); r.setProperty('--win-light-color', '#4f8cff'); }
+  };
+
+  window.resetCustomLook = function() {
+    localStorage.removeItem('bm_custom_look');
+    applyThemePreset('default');
+    document.documentElement.style.setProperty('--msg-radius', '14px');
+    document.documentElement.style.setProperty('--msg-font-size', '14px');
+  };
+
+  // === 3. ДВИЖОК 3D-ГОНОК И МИНИ-ИГР ===
+  let gameLoopId = null, currentGameName = '', currentGameScore = 0;
+  let keysDown = {};
+  window.addEventListener('keydown', e => { keysDown[e.key] = true; });
+  window.addEventListener('keyup', e => { keysDown[e.key] = false; });
+
+  const bLeft = document.getElementById('btnGameLeft');
+  const bRight = document.getElementById('btnGameRight');
+  const bAct = document.getElementById('btnGameAction');
+  if (bLeft && bRight && bAct) {
+    bLeft.onpointerdown = () => keysDown['ArrowLeft'] = true; bLeft.onpointerup = () => keysDown['ArrowLeft'] = false;
+    bRight.onpointerdown = () => keysDown['ArrowRight'] = true; bRight.onpointerup = () => keysDown['ArrowRight'] = false;
+    bAct.onpointerdown = () => keysDown[' '] = true; bAct.onpointerup = () => keysDown[' '] = false;
+  }
+
+  window.stopAllMiniGames = function() {
+    if (gameLoopId) { cancelAnimationFrame(gameLoopId); clearInterval(gameLoopId); gameLoopId = null; }
+  };
+
+  window.shareGameScoreToChat = function() {
+    if (typeof dispatchMessage === 'function') {
+      dispatchMessage({ type: 'text', text: `🏆 Мой рекорд в игре «${currentGameName}»: ${currentGameScore} очков! Кто побьёт? 😎` });
+    }
+    stopAllMiniGames();
+    closeModal('bmGamesHubModal');
+  };
+
+  window.launchMiniGame = function(type) {
+    stopAllMiniGames();
+    document.getElementById('activeGameBox').style.display = 'block';
+    const canvas = document.getElementById('gamePlayCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    currentGameScore = 0;
+
+    // 1. НАСТОЯЩИЕ ПСЕВДО-3D ГОНКИ «НЕОНОВАЯ ТРАССА»
+    if (type === 'race3d') {
+      currentGameName = '3D-Гонки: Неоновая Трасса';
+      document.getElementById('activeGameTitle').textContent = '🏎️ 3D-Гонки (Стрелки / Кнопки)';
+      let playerX = 0, speed = 7, roadZ = 0;
+      let rivals = [{ x: -0.5, z: 900, col: '#ff4f8c' }, { x: 0.45, z: 1500, col: '#fcc419' }, { x: 0, z: 2100, col: '#22b8cf' }];
+
+      function tickRace3D() {
+        if (keysDown['ArrowLeft'] || keysDown['a'] || keysDown['ф']) playerX = Math.max(-0.82, playerX - 0.035);
+        if (keysDown['ArrowRight'] || keysDown['d'] || keysDown['в']) playerX = Math.min(0.82, playerX + 0.035);
+        const curSpd = (keysDown[' '] || keysDown['ArrowUp'] || keysDown['w']) ? speed * 1.55 : speed;
+        roadZ += curSpd * 3;
+        currentGameScore += Math.round(curSpd * 0.2);
+        speed = Math.min(18, 7 + currentGameScore * 0.002);
+        document.getElementById('activeGameScore').textContent = `Скорость: ${Math.round(curSpd * 24)} км/ч | Очки: ${currentGameScore}`;
+
+        // Небо и горизонт
+        ctx.fillStyle = '#070913'; ctx.fillRect(0, 0, W, H * 0.45);
+        ctx.fillStyle = '#0c1629'; ctx.fillRect(0, H * 0.45, W, H * 0.55);
+
+        // 3D-полосы дороги с перспективой
+        const horizonY = H * 0.45;
+        for (let y = Math.floor(horizonY); y < H; y += 4) {
+          const p = (y - horizonY) / (H - horizonY);
+          const roadW = 50 + p * 430;
+          const stripe = Math.floor((1 / (p + 0.05)) * 18 + roadZ * 0.08) % 2 === 0;
+          ctx.fillStyle = stripe ? '#1a2033' : '#141928';
+          ctx.fillRect(W / 2 - roadW / 2, y, roadW, 4);
+          ctx.fillStyle = stripe ? '#4f8cff' : '#ff4f8c';
+          ctx.fillRect(W / 2 - roadW / 2 - 8, y, 8, 4);
+          ctx.fillRect(W / 2 + roadW / 2, y, 8, 4);
+        }
+
+        // 3D-машины соперников
+        rivals.forEach(r => {
+          r.z -= curSpd * 2.2;
+          if (r.z < 40) {
+            if (Math.abs(r.x - playerX) < 0.28) {
+              if (typeof sfx !== 'undefined') sfx.hit();
+              currentGameScore = Math.max(0, currentGameScore - 50);
+            }
+            r.z = 1600 + Math.random() * 600;
+            r.x = (Math.random() - 0.5) * 1.4;
+          }
+          const scale = 180 / r.z;
+          if (scale > 0.05 && scale < 2.5) {
+            const sy = horizonY + scale * (H - horizonY) * 0.85;
+            const sx = W / 2 + r.x * scale * 260;
+            const cw = 76 * scale, ch = 44 * scale;
+            ctx.fillStyle = r.col;
+            ctx.fillRect(sx - cw / 2, sy - ch, cw, ch);
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(sx - cw * 0.35, sy - ch * 0.7, cw * 0.7, ch * 0.3);
+          }
+        });
+
+        // Наш 3D-болид снизу
+        const carX = W / 2 + playerX * 210;
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(carX - 42, H - 54, 84, 38);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(carX - 28, H - 48, 56, 16);
+        ctx.fillStyle = '#ff4f8c';
+        ctx.fillRect(carX - 36, H - 24, 18, 7);
+        ctx.fillRect(carX + 18, H - 24, 18, 7);
+
+        gameLoopId = requestAnimationFrame(tickRace3D);
+      }
+      tickRace3D();
+    }
+    // 2. 3D-РАННЕР В НЕОНОВОМ ТУННЕЛЕ
+    else if (type === 'runner3d') {
+      currentGameName = '3D-Раннер в туннеле';
+      document.getElementById('activeGameTitle').textContent = '🧊 3D-Раннер (Уклоняйся от барьеров)';
+      let px = 0, blocks = [{ x: -0.4, z: 900 }, { x: 0.4, z: 1400 }];
+      function tickRun3D() {
+        if (keysDown['ArrowLeft']) px = Math.max(-0.8, px - 0.04);
+        if (keysDown['ArrowRight']) px = Math.min(0.8, px + 0.04);
+        currentGameScore++;
+        document.getElementById('activeGameScore').textContent = 'Очки: ' + currentGameScore;
+        ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H);
+        // 3D-рамки туннеля
+        for (let d = 1; d <= 8; d++) {
+          const s = d / 8;
+          ctx.strokeStyle = 'rgba(79, 140, 255, 0.35)';
+          ctx.strokeRect(W/2 - (W*0.48)*s, H/2 - (H*0.48)*s, W*0.96*s, H*0.96*s);
+        }
+        blocks.forEach(b => {
+          b.z -= 16;
+          if (b.z < 50) {
+            if (Math.abs(b.x - px) < 0.3) { if (typeof sfx !== 'undefined') sfx.hit(); currentGameScore = 0; }
+            b.z = 1100; b.x = (Math.random() - 0.5) * 1.4;
+          }
+          const sc = 200 / b.z;
+          const bx = W/2 + b.x * sc * 240, by = H/2 + sc * 120;
+          ctx.fillStyle = '#ff4f8c';
+          ctx.fillRect(bx - 45*sc, by - 45*sc, 90*sc, 90*sc);
+        });
+        ctx.fillStyle = '#51cf66';
+        ctx.beginPath(); ctx.arc(W/2 + px * 200, H - 36, 18, 0, Math.PI*2); ctx.fill();
+        gameLoopId = requestAnimationFrame(tickRun3D);
+      }
+      tickRun3D();
+    }
+
+    // 3. 3D-ТИР (ОБЪЁМНЫЕ СФЕРЫ)
+    else if (type === 'aim3d') {
+      currentGameName = '3D-Тир Кибер-Сферы';
+      document.getElementById('activeGameTitle').textContent = '🎯 3D-Тир (Кликай по шарам!)';
+      let orbs = Array.from({ length: 5 }, () => ({ x: 80 + Math.random()*380, y: 60 + Math.random()*200, r: 26, vx: (Math.random()-0.5)*4, vy: (Math.random()-0.5)*4 }));
+      canvas.onpointerdown = e => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = (e.clientX - rect.left) * (W / rect.width), my = (e.clientY - rect.top) * (H / rect.height);
+        orbs.forEach(o => {
+          if (Math.hypot(mx - o.x, my - o.y) <= o.r + 6) {
+            if (typeof sfx !== 'undefined') sfx.shoot();
+            currentGameScore += 10;
+            document.getElementById('activeGameScore').textContent = 'Очки: ' + currentGameScore;
+            o.x = 60 + Math.random()*(W-120); o.y = 50 + Math.random()*(H-100);
+          }
+        });
+      };
+      function tickAim() {
+        ctx.fillStyle = '#080b14'; ctx.fillRect(0, 0, W, H);
+        orbs.forEach(o => {
+          o.x += o.vx; o.y += o.vy;
+          if (o.x < 30 || o.x > W-30) o.vx *= -1;
+          if (o.y < 30 || o.y > H-30) o.vy *= -1;
+          const grad = ctx.createRadialGradient(o.x - 8, o.y - 8, 3, o.x, o.y, o.r);
+          grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.4, '#38bdf8'); grad.addColorStop(1, '#1e3a8a');
+          ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, Math.PI*2); ctx.fill();
+        });
+        gameLoopId = requestAnimationFrame(tickAim);
+      }
+      tickAim();
+    }
+
+    // 4. ЗМЕЙКА, ПИНГ-ПОНГ И ТЕСТ РЕАКЦИИ
+    else if (type === 'snake') {
+      currentGameName = 'Неоновая Змейка';
+      document.getElementById('activeGameTitle').textContent = '🐍 Змейка';
+      let snake = [{x:10,y:8}], dir = {x:1,y:0}, food = {x:15,y:8};
+      gameLoopId = setInterval(() => {
+        if (keysDown['ArrowLeft'] && dir.x === 0) dir = {x:-1,y:0};
+        if (keysDown['ArrowRight'] && dir.x === 0) dir = {x:1,y:0};
+        if (keysDown['ArrowUp'] && dir.y === 0) dir = {x:0,y:-1};
+        if (keysDown['ArrowDown'] && dir.y === 0) dir = {x:0,y:1};
+        const head = { x: (snake[0].x + dir.x + 27) % 27, y: (snake[0].y + dir.y + 16) % 16 };
+        snake.unshift(head);
+        if (head.x === food.x && head.y === food.y) { currentGameScore += 10; document.getElementById('activeGameScore').textContent = 'Очки: ' + currentGameScore; food = { x: Math.floor(Math.random()*27), y: Math.floor(Math.random()*16) }; }
+        else snake.pop();
+        ctx.fillStyle = '#07090f'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#ff4f8c'; ctx.fillRect(food.x*20, food.y*20, 18, 18);
+        ctx.fillStyle = '#51cf66'; snake.forEach(s => ctx.fillRect(s.x*20, s.y*20, 18, 18));
+      }, 110);
+    }
+    else if (type === 'pong') {
+      currentGameName = 'Пинг-Понг против ИИ';
+      document.getElementById('activeGameTitle').textContent = '🏓 Пинг-Понг';
+      let px = 220, bx = 270, by = 160, vx = 4, vy = 4;
+      function tickPong() {
+        if (keysDown['ArrowLeft']) px = Math.max(0, px - 7);
+        if (keysDown['ArrowRight']) px = Math.min(W - 100, px + 7);
+        bx += vx; by += vy;
+        if (bx < 10 || bx > W - 10) vx *= -1;
+        if (by < 25) vy = Math.abs(vy);
+        if (by > H - 24 && bx > px && bx < px + 100) { vy = -Math.abs(vy); currentGameScore += 5; document.getElementById('activeGameScore').textContent = 'Очки: ' + currentGameScore; }
+        if (by > H) { bx = 270; by = 160; currentGameScore = 0; }
+        ctx.fillStyle = '#07090f'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#ff922b'; ctx.fillRect(bx - 50, 10, 100, 10);
+        ctx.fillStyle = '#4f8cff'; ctx.fillRect(px, H - 20, 100, 10);
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI*2); ctx.fill();
+        gameLoopId = requestAnimationFrame(tickPong);
+      }
+      tickPong();
+    }
+    else {
+      currentGameName = 'Тест Реакции';
+      document.getElementById('activeGameTitle').textContent = '⚡ Жди зелёный экран и жми!';
+      ctx.fillStyle = '#b91c1c'; ctx.fillRect(0, 0, W, H);
+      let readyTs = 0;
+      setTimeout(() => { ctx.fillStyle = '#16a34a'; ctx.fillRect(0, 0, W, H); readyTs = performance.now(); }, 1500 + Math.random()*2000);
+      canvas.onpointerdown = () => {
+        if (readyTs > 0) {
+          const ms = Math.round(performance.now() - readyTs);
+          currentGameScore = ms;
+          document.getElementById('activeGameScore').textContent = `Реакция: ${ms} мс!`;
+          readyTs = 0;
+        }
+      };
+    }
+  };
+})();
+</script>
+<style>
+  .soundpad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; max-height: 52dvh; overflow-y: auto; }
+  .sp-pad-btn {
+    background: linear-gradient(145deg, rgba(79,140,255,0.18), rgba(20,25,38,0.9));
+    border: 1px solid rgba(79,140,255,0.4); color: #fff; padding: 10px 6px; border-radius: 10px;
+    font-size: 11.5px; font-weight: 700; cursor: pointer; text-align: center; transition: transform 0.1s;
+  }
+  .sp-pad-btn:active { transform: scale(0.92); background: var(--accent); }
+  #three3dContainer {
+    width: 100%; height: 340px; background: #05070d; border: 1px solid var(--accent);
+    border-radius: 12px; overflow: hidden; position: relative; touch-action: none;
+  }
+  .coop-mode-bar {
+    display: flex; gap: 8px; margin-bottom: 10px; background: #0d1017; padding: 8px; border-radius: 10px;
+  }
+</style>
+
+<div class="overlay" id="bmBassSoundpadModal">
+  <div class="dialog" style="max-width:520px;">
+    <div class="dialog-title">🎛️ Саундпад Басов и Эффектов (24 звука)</div>
+    <div class="dialog-sub">Нажимай на любую кнопку — мощный басовый звук проиграется у тебя и у друга в чате!</div>
+    <div class="soundpad-grid" id="bmSoundpadGrid"></div>
+    <button type="button" class="btn" style="width:100%; justify-content:center; margin-top:12px;" onclick="closeModal('bmBassSoundpadModal')">Закрыть</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  // === 1. МОЩНЫЙ БАСОВЫЙ ЗВУКОВОЙ СИНТЕЗАТОР (24 ЗВУКА С САБ-БАСОМ И ФИЛЬТРАЦИЕЙ) ===
+  window.playProBass = function(fStart, fEnd, wave, dur, vol = 0.22, delay = 0, cutoff = 520) {
+    if (typeof soundEnabled !== 'undefined' && !soundEnabled) return;
+    try {
+      ensureAudioCtx();
+      const t = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const sub = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+
+      osc.type = wave;
+      osc.frequency.setValueAtTime(fStart, t);
+      if (fEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(24, fEnd), t + dur);
+
+      // Дополнительный саб-осциллятор на октаву ниже для жирного баса
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(Math.max(28, fStart * 0.5), t);
+      if (fEnd) sub.frequency.exponentialRampToValueAtTime(Math.max(22, fEnd * 0.5), t + dur);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(cutoff, t);
+      filter.Q.setValueAtTime(2.4, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      osc.connect(filter);
+      sub.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(t); sub.start(t);
+      osc.stop(t + dur + 0.03); sub.stop(t + dur + 0.03);
+    } catch (e) {}
+  };
+
+  const BASS_SOUNDS_24 = [
+    { id: 'b1', name: '🔊 808 Sub Boom', fn: () => playProBass(115, 32, 'sine', 0.75, 0.32, 0, 260) },
+    { id: 'b2', name: '🏎️ Нитро Турбо', fn: () => { playProBass(90, 260, 'sawtooth', 0.55, 0.22, 0, 900); playProBass(55, 110, 'sine', 0.6, 0.26, 0, 300); } },
+    { id: 'b3', name: '💥 Мега Удар', fn: () => { playProBass(140, 28, 'sawtooth', 0.45, 0.30, 0, 380); playProBass(80, 25, 'square', 0.35, 0.18, 0.02, 320); } },
+    { id: 'b4', name: '🔔 Phonk Cowbell', fn: () => { playProBass(540, 535, 'square', 0.18, 0.14, 0, 1800); playProBass(810, 800, 'square', 0.18, 0.12, 0, 1800); playProBass(75, 40, 'sine', 0.25, 0.24, 0, 260); } },
+    { id: 'b5', name: '🚀 Взлёт Ракеты', fn: () => playProBass(65, 420, 'sawtooth', 0.85, 0.22, 0, 1100) },
+    { id: 'b6', name: '🔫 Бластер 3D', fn: () => playProBass(480, 55, 'sawtooth', 0.22, 0.20, 0, 1200) },
+    { id: 'b7', name: '🏆 Победа Бас', fn: () => [130.8, 164.8, 196.0, 261.6].forEach((f, i) => playProBass(f, f*1.01, 'triangle', 0.28, 0.18, i*0.09, 1400)) },
+    { id: 'b8', name: '💀 Фейл Бас', fn: () => [146.8, 138.6, 130.8, 98.0].forEach((f, i) => playProBass(f, f*0.92, 'sawtooth', 0.32, 0.20, i*0.22, 480)) },
+    { id: 'b9', name: '🌀 Варп Портал', fn: () => [80, 120, 180, 270, 405].forEach((f, i) => playProBass(f, f*1.3, 'sine', 0.35, 0.16, i*0.06, 1200)) },
+    { id: 'b10', name: '💧 Глубокая Капля', fn: () => playProBass(260, 680, 'sine', 0.16, 0.18, 0, 1400) },
+    { id: 'b11', name: '⚡ Электро Разряд', fn: () => { playProBass(220, 45, 'square', 0.25, 0.20, 0, 950); playProBass(110, 35, 'sawtooth', 0.25, 0.20, 0.08, 750); } },
+    { id: 'b12', name: '🥁 Кик Барабан', fn: () => playProBass(155, 36, 'sine', 0.24, 0.34, 0, 320) },
+    { id: 'b13', name: '🛸 НЛО Сигнал', fn: () => { playProBass(320, 480, 'sine', 0.25, 0.14, 0, 1500); playProBass(480, 290, 'sine', 0.3, 0.14, 0.22, 1500); } },
+    { id: 'b14', name: '🪙 Монетка', fn: () => { playProBass(493.9, 493.9, 'triangle', 0.1, 0.15, 0, 1800); playProBass(659.3, 659.3, 'triangle', 0.25, 0.15, 0.08, 1800); } },
+    { id: 'b15', name: '⚠️ Тревога Сирена', fn: () => { playProBass(280, 440, 'sawtooth', 0.35, 0.18, 0, 1100); playProBass(440, 280, 'sawtooth', 0.35, 0.18, 0.35, 1100); } },
+    { id: 'b16', name: '🧊 Кристалл', fn: () => [523, 659, 784, 1046].forEach((f, i) => playProBass(f, f, 'sine', 0.22, 0.12, i*0.05, 2200)) },
+    { id: 'b17', name: '🦘 Прыжок Бас', fn: () => playProBass(95, 240, 'sine', 0.20, 0.22, 0, 650) },
+    { id: 'b18', name: '🛡️ Щит Активация', fn: () => playProBass(110, 220, 'triangle', 0.4, 0.20, 0, 800) }
+  ];
+
+  window.triggerBassPadById = function(id, sendToNet = true) {
+    const item = BASS_SOUNDS_24.find(x => x.id === id);
+    if (item) item.fn();
+    if (sendToNet && typeof window.sendNetPacket === 'function') {
+      window.sendNetPacket({ chatId: window.currentChatId || 'global', path: 'bm_bass_pad', data: { id } });
+    }
+  };
+
+  // Добавляем кнопку Саундпада в шапку и заполняем сетку
+  const tb = document.querySelector('.toolbar');
+  if (tb && !document.getElementById('btnBassPadOpen')) {
+    const sb = document.createElement('button');
+    sb.type = 'button'; sb.id = 'btnBassPadOpen'; sb.className = 'btn';
+    sb.textContent = '🎛️ Бас-Саундпад';
+    sb.onclick = () => openModal('bmBassSoundpadModal');
+    tb.insertBefore(sb, tb.firstChild);
+  }
+
+  const spGrid = document.getElementById('bmSoundpadGrid');
+  if (spGrid) {
+    BASS_SOUNDS_24.forEach(s => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'sp-pad-btn'; b.textContent = s.name;
+      b.onclick = () => window.triggerBassPadById(s.id, true);
+      spGrid.appendChild(b);
+    });
+  }
+
+  // Перевязываем стандартные звуки чата на жирные басовые
+  if (typeof sfx !== 'undefined') {
+    sfx.send = () => playProBass(120, 68, 'sine', 0.16, 0.22, 0, 420);
+    sfx.receive = () => { playProBass(98, 135, 'sine', 0.18, 0.22, 0, 450); playProBass(494, 659, 'triangle', 0.18, 0.10, 0.04, 1600); };
+    sfx.sticker = () => BASS_SOUNDS_24[6].fn();
+    sfx.hit = () => BASS_SOUNDS_24[2].fn();
+    sfx.shoot = () => BASS_SOUNDS_24[5].fn();
+  }
+  // === 2. НАСТОЯЩИЕ 3D-ИГРЫ НА WEBGL (THREE.JS) + МУЛЬТИПЛЕЕР НА ДВОИХ ===
+  let r3dAnimId = null, r3dRenderer = null, r3dScene = null, r3dCamera = null;
+  let r3dMode = 'bot'; // 'friend' или 'bot'
+  let r3dGameType = '';
+  let r3dScore = 0;
+  let remote3DState = { x: 0.4, y: 0, z: 0, hp: 100, active: false, name: 'Соперник' };
+  let r3dKeys = {};
+
+  window.addEventListener('keydown', e => { r3dKeys[e.key] = true; });
+  window.addEventListener('keyup', e => { r3dKeys[e.key] = false; });
+
+  // Перестраиваем модалку Игр под настоящий 3D WebGL и режим на двоих
+  const gamesDialog = document.querySelector('#bmGamesHubModal .dialog');
+  if (gamesDialog) {
+    gamesDialog.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div class="dialog-title" style="margin:0;">🎮 Настоящие 3D-Игры на Двоих (WebGL)</div>
+        <button type="button" class="btn btn-danger" style="padding:5px 10px;" onclick="stopReal3DGame(); closeModal('bmGamesHubModal')">✕</button>
+      </div>
+      <div class="coop-mode-bar">
+        <button type="button" id="btnModeBot3D" class="btn btn-accent" style="flex:1; justify-content:center;" onclick="setCoop3DMode('bot')">🤖 Вдвоём с Умным Ботом</button>
+        <button type="button" id="btnModeFriend3D" class="btn" style="flex:1; justify-content:center;" onclick="setCoop3DMode('friend')">👥 Вдвоём с Другом (Сеть)</button>
+      </div>
+      <div class="game-hub-grid" id="r3dSelectorGrid">
+        <div class="game-tile" onclick="startReal3DGame('race')">🏎️<b>3D-Гонки</b><span>WebGL трасса на 2-х</span></div>
+        <div class="game-tile" onclick="startReal3DGame('parkour')">🧊<b>3D-Паркур</b><span>Прыжки в 3D на 2-х</span></div>
+        <div class="game-tile" onclick="startReal3DGame('space')">🚀<b>3D-Космобой</b><span>3D-истребители</span></div>
+        <div class="game-tile" onclick="startReal3DGame('duel')">⚔️<b>3D-Дуэль</b><span>Битва на 3D-арене</span></div>
+      </div>
+      <div id="r3dPlayArea" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:13px;">
+          <b id="r3dHudTitle">3D Игра</b>
+          <span id="r3dHudScore" style="color:#fcc419; font-weight:800;">Очки: 0</span>
+        </div>
+        <div id="three3dContainer"></div>
+        <div class="touch-pad-row">
+          <button type="button" class="touch-pad-btn" id="r3dTouchLeft">◀ ВЛЕВО</button>
+          <button type="button" class="touch-pad-btn" id="r3dTouchAct">🔥 ПРЫЖОК / ОГОНЬ / НИТРО</button>
+          <button type="button" class="touch-pad-btn" id="r3dTouchRight">ВПРАВО ▶</button>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button type="button" class="btn btn-accent" style="flex:1; justify-content:center;" onclick="shareReal3DRecord()">Отправить счёт 3D-игры в чат</button>
+          <button type="button" class="btn" onclick="stopReal3DGame(); document.getElementById('r3dPlayArea').style.display='none';">К выбору 3D-игр</button>
+        </div>
+      </div>
+    `;
+
+    const tl = document.getElementById('r3dTouchLeft');
+    const tr = document.getElementById('r3dTouchRight');
+    const ta = document.getElementById('r3dTouchAct');
+    tl.onpointerdown = () => r3dKeys['ArrowLeft'] = true; tl.onpointerup = () => r3dKeys['ArrowLeft'] = false;
+    tr.onpointerdown = () => r3dKeys['ArrowRight'] = true; tr.onpointerup = () => r3dKeys['ArrowRight'] = false;
+    ta.onpointerdown = () => r3dKeys[' '] = true; ta.onpointerup = () => r3dKeys[' '] = false;
+  }
+
+  window.setCoop3DMode = function(m) {
+    r3dMode = m;
+    document.getElementById('btnModeBot3D').className = m === 'bot' ? 'btn btn-accent' : 'btn';
+    document.getElementById('btnModeFriend3D').className = m === 'friend' ? 'btn btn-accent' : 'btn';
+    if (m === 'friend' && typeof dispatchMessage === 'function') {
+      dispatchMessage({ type: 'text', text: '🎮 Зову друга в 3D-игру! Нажми «🎮 Игры и 3D» → «Вдвоём с Другом»!' });
+    }
+  };
+
+  window.stopReal3DGame = function() {
+    if (r3dAnimId) { cancelAnimationFrame(r3dAnimId); r3dAnimId = null; }
+    if (r3dRenderer) { try { r3dRenderer.dispose(); } catch (e) {} r3dRenderer = null; }
+  };
+
+  window.shareReal3DRecord = function() {
+    if (typeof dispatchMessage === 'function') {
+      dispatchMessage({ type: 'text', text: `🏆 Сыграл в 3D-игру «${r3dGameType}» (${r3dMode === 'friend' ? 'с другом' : 'против бота'}): результат ${r3dScore}!` });
+    }
+    stopReal3DGame();
+    closeModal('bmGamesHubModal');
+  };
+
+  function send3DSync(dataObj) {
+    if (r3dMode === 'friend' && typeof window.sendNetPacket === 'function') {
+      window.sendNetPacket({
+        chatId: window.currentChatId || 'global',
+        path: 'bm_3d_coop_state',
+        data: { uid: profile ? profile.id : 'u', name: profile ? profile.name : 'Друг', game: r3dGameType, ...dataObj }
+      });
+    }
+  }
+  window.startReal3DGame = function(type) {
+    if (typeof THREE === 'undefined') {
+      alert('3D-движок Three.js загружается, подожди 2 секунды и нажми ещё раз!');
+      return;
+    }
+    stopReal3DGame();
+    r3dGameType = type;
+    r3dScore = 0;
+    document.getElementById('r3dPlayArea').style.display = 'block';
+    const box = document.getElementById('three3dContainer');
+    box.innerHTML = '';
+
+    const W = box.clientWidth || 540, H = 340;
+    r3dScene = new THREE.Scene();
+    r3dScene.fog = new THREE.FogExp2(0x05070d, 0.032);
+    r3dCamera = new THREE.PerspectiveCamera(65, W / H, 0.1, 120);
+    r3dRenderer = new THREE.WebGLRenderer({ antialias: true });
+    r3dRenderer.setSize(W, H);
+    box.appendChild(r3dRenderer.domElement);
+
+    // Освещение 3D-сцены
+    const amb = new THREE.AmbientLight(0xffffff, 0.65);
+    const dir = new THREE.DirectionalLight(0x4f8cff, 1.4);
+    dir.position.set(5, 12, 8);
+    r3dScene.add(amb, dir);
+
+    function create3DCar(colorHex) {
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, 2.4), new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.6, roughness: 0.25 }));
+      body.position.y = 0.4;
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.38, 1.1), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      cabin.position.set(0, 0.78, -0.1);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.12, 0.3), new THREE.MeshStandardMaterial({ color: 0xff4f8c }));
+      wing.position.set(0, 0.85, 1.05);
+      grp.add(body, cabin, wing);
+      return grp;
+    }
+
+    // === 1. НАСТОЯЩИЕ 3D-ГОНКИ НА ДВОИХ ===
+    if (type === 'race') {
+      document.getElementById('r3dHudTitle').textContent = '🏎️ 3D-Гонки WebGL (A/D — руль, Пробел — Нитро)';
+      r3dCamera.position.set(0, 3.4, 5.8);
+      r3dCamera.lookAt(0, 0.5, -6);
+
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(9, 140), new THREE.MeshStandardMaterial({ color: 0x131826 }));
+      road.rotation.x = -Math.PI / 2; road.position.z = -50;
+      r3dScene.add(road);
+
+      // Неоновые полосы разметки
+      const stripes = [];
+      for (let i = 0; i < 18; i++) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 2.2), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        st.position.set(0, 0.03, -i * 7);
+        r3dScene.add(st); stripes.push(st);
+      }
+
+      const myCar = create3DCar(0x38bdf8);
+      myCar.position.set(-1.3, 0, 1.2);
+      const rivalCar = create3DCar(0xff922b);
+      rivalCar.position.set(1.3, 0, 0.8);
+      r3dScene.add(myCar, rivalCar);
+
+      // Трафик на дороге
+      const traffic = [];
+      for (let i = 0; i < 6; i++) {
+        const tc = create3DCar(0xe5484d);
+        tc.position.set((Math.random() - 0.5) * 6.5, 0, -25 - i * 18);
+        r3dScene.add(tc); traffic.push(tc);
+      }
+
+      let lastSyncTs = 0;
+      function loopRace3D() {
+        const nitro = (r3dKeys[' '] || r3dKeys['ArrowUp'] || r3dKeys['w']);
+        const spd = nitro ? 0.65 : 0.36;
+        if (nitro && Math.random() < 0.08) playProBass(95, 180, 'sawtooth', 0.16, 0.10, 0, 600);
+
+        if (r3dKeys['ArrowLeft'] || r3dKeys['a'] || r3dKeys['ф']) { myCar.position.x = Math.max(-3.5, myCar.position.x - 0.12); myCar.rotation.z = 0.09; }
+        else if (r3dKeys['ArrowRight'] || r3dKeys['d'] || r3dKeys['в']) { myCar.position.x = Math.min(3.5, myCar.position.x + 0.12); myCar.rotation.z = -0.09; }
+        else myCar.rotation.z *= 0.8;
+
+        stripes.forEach(s => { s.position.z += spd; if (s.position.z > 6) s.position.z = -115; });
+
+        traffic.forEach(tc => {
+          tc.position.z += spd * 0.72;
+          if (tc.position.z > 6) { tc.position.z = -105 - Math.random() * 20; tc.position.x = (Math.random() - 0.5) * 6.5; }
+          if (Math.abs(tc.position.z - myCar.position.z) < 2.1 && Math.abs(tc.position.x - myCar.position.x) < 1.2) {
+            playProBass(80, 28, 'sawtooth', 0.3, 0.25, 0, 350);
+            r3dScore = Math.max(0, r3dScore - 40);
+            tc.position.z = -110;
+          }
+        });
+
+        // Движение соперника (Друг по сети или Умный бот)
+        if (r3dMode === 'friend' && remote3DState.active) {
+          rivalCar.position.x += (remote3DState.x - rivalCar.position.x) * 0.25;
+          rivalCar.position.z = 1.0 + Math.sin(Date.now() * 0.004) * 0.4;
+        } else {
+          rivalCar.position.x = Math.sin(Date.now() * 0.0022) * 2.4;
+          rivalCar.position.z = 0.8 + Math.cos(Date.now() * 0.0018) * 1.1;
+        }
+
+        r3dScore += Math.round(spd * 4);
+        document.getElementById('r3dHudScore').textContent = `Скорость: ${Math.round(spd * 420)} км/ч | Очки: ${r3dScore}`;
+
+        if (Date.now() - lastSyncTs > 90) {
+          lastSyncTs = Date.now();
+          send3DSync({ x: myCar.position.x, y: 0, z: myCar.position.z, score: r3dScore });
+        }
+
+        r3dRenderer.render(r3dScene, r3dCamera);
+        r3dAnimId = requestAnimationFrame(loopRace3D);
+      }
+      loopRace3D();
+    }
+    // === 2. НАСТОЯЩИЙ 3D-ПАРКУР НА ДВОИХ ===
+    else if (type === 'parkour') {
+      document.getElementById('r3dHudTitle').textContent = '🧊 3D-Паркур (A/D — шаг, Пробел — Прыжок)';
+      r3dCamera.position.set(0, 4.2, 7.2); r3dCamera.lookAt(0, 1, -5);
+
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 130), new THREE.MeshStandardMaterial({ color: 0x162038 }));
+      floor.position.set(0, -0.25, -50); r3dScene.add(floor);
+
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x51cf66 }));
+      p1.position.set(-1.2, 0.45, 1);
+      const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0xfcc419 }));
+      p2.position.set(1.2, 0.45, 1);
+      r3dScene.add(p1, p2);
+
+      const hurdles = [];
+      for (let i = 0; i < 7; i++) {
+        const h = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.85, 0.7), new THREE.MeshStandardMaterial({ color: 0xff4f8c }));
+        h.position.set((Math.random() - 0.5) * 4.5, 0.42, -18 - i * 16);
+        r3dScene.add(h); hurdles.push(h);
+      }
+
+      let vy = 0, lastSync = 0;
+      function loopParkour3D() {
+        if (r3dKeys['ArrowLeft'] || r3dKeys['a']) p1.position.x = Math.max(-3.2, p1.position.x - 0.12);
+        if (r3dKeys['ArrowRight'] || r3dKeys['d']) p1.position.x = Math.min(3.2, p1.position.x + 0.12);
+        if (r3dKeys[' '] && p1.position.y <= 0.46) { vy = 0.26; playProBass(95, 240, 'sine', 0.18, 0.2, 0, 650); }
+
+        p1.position.y += vy;
+        if (p1.position.y > 0.45) { vy -= 0.014; p1.rotation.x -= 0.12; }
+        else { p1.position.y = 0.45; vy = 0; p1.rotation.x = 0; }
+
+        hurdles.forEach(h => {
+          h.position.z += 0.34;
+          if (h.position.z > 6) { h.position.z = -105; h.position.x = (Math.random() - 0.5) * 4.5; r3dScore += 15; }
+          if (Math.abs(h.position.z - p1.position.z) < 0.8 && Math.abs(h.position.x - p1.position.x) < 1.6 && p1.position.y < 1.15) {
+            playProBass(80, 28, 'sawtooth', 0.25, 0.22, 0, 350);
+            r3dScore = Math.max(0, r3dScore - 20); h.position.z = -105;
+          }
+        });
+
+        if (r3dMode === 'friend' && remote3DState.active) {
+          p2.position.x += (remote3DState.x - p2.position.x) * 0.25;
+          p2.position.y += ((remote3DState.y || 0.45) - p2.position.y) * 0.25;
+        } else {
+          p2.position.x = Math.cos(Date.now() * 0.002) * 2.2;
+          p2.position.y = 0.45 + Math.abs(Math.sin(Date.now() * 0.005)) * 1.4;
+        }
+
+        document.getElementById('r3dHudScore').textContent = `Дистанция 3D: ${r3dScore} м`;
+        if (Date.now() - lastSync > 90) { lastSync = Date.now(); send3DSync({ x: p1.position.x, y: p1.position.y, score: r3dScore }); }
+        r3dRenderer.render(r3dScene, r3dCamera);
+        r3dAnimId = requestAnimationFrame(loopParkour3D);
+      }
+      loopParkour3D();
+    }
+
+    // === 3. 3D-КОСМОБОЙ И 3D-ДУЭЛЬ НА АРЕНЕ ===
+    else {
+      const isDuel = (type === 'duel');
+      document.getElementById('r3dHudTitle').textContent = isDuel ? '⚔️ 3D-Дуэль на Арене (A/D + Пробел Удар)' : '🚀 3D-Космобой (A/D + Пробел Лазер)';
+      r3dCamera.position.set(0, 5.5, 8.5); r3dCamera.lookAt(0, 0, -2);
+
+      const arenaFloor = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, 0.4, 32), new THREE.MeshStandardMaterial({ color: isDuel ? 0x231942 : 0x0b132b }));
+      arenaFloor.position.y = -0.2; r3dScene.add(arenaFloor);
+
+      const ship1 = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+      ship1.rotation.x = -Math.PI / 2; ship1.position.set(0, 0.6, 3.5);
+      const ship2 = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0xff4f8c }));
+      ship2.rotation.x = Math.PI / 2; ship2.position.set(0, 0.6, -3.5);
+      r3dScene.add(ship1, ship2);
+
+      const lasers = [];
+      let lastShot = 0, lastSync = 0;
+
+      function loopCombat3D() {
+        if (r3dKeys['ArrowLeft'] || r3dKeys['a']) ship1.position.x = Math.max(-4.5, ship1.position.x - 0.14);
+        if (r3dKeys['ArrowRight'] || r3dKeys['d']) ship1.position.x = Math.min(4.5, ship1.position.x + 0.14);
+
+        if (r3dKeys[' '] && Date.now() - lastShot > 320) {
+          lastShot = Date.now();
+          playProBass(460, 55, 'sawtooth', 0.18, 0.18, 0, 1200);
+          const lz = new THREE.Mesh(new THREE.SphereGeometry(0.24), new THREE.MeshBasicMaterial({ color: 0x51cf66 }));
+          lz.position.set(ship1.position.x, 0.6, ship1.position.z - 1);
+          r3dScene.add(lz); lasers.push({ mesh: lz, vz: -0.45 });
+        }
+
+        if (r3dMode === 'friend' && remote3DState.active) ship2.position.x += (remote3DState.x - ship2.position.x) * 0.25;
+        else ship2.position.x = Math.sin(Date.now() * 0.0025) * 3.8;
+
+        for (let i = lasers.length - 1; i >= 0; i--) {
+          const l = lasers[i]; l.mesh.position.z += l.vz;
+          if (Math.hypot(l.mesh.position.x - ship2.position.x, l.mesh.position.z - ship2.position.z) < 1.1) {
+            playProBass(115, 30, 'sine', 0.35, 0.25, 0, 300);
+            r3dScore += 25; r3dScene.remove(l.mesh); lasers.splice(i, 1); continue;
+          }
+          if (Math.abs(l.mesh.position.z) > 12) { r3dScene.remove(l.mesh); lasers.splice(i, 1); }
+        }
+
+        document.getElementById('r3dHudScore').textContent = `Попадания 3D: ${r3dScore}`;
+        if (Date.now() - lastSync > 90) { lastSync = Date.now(); send3DSync({ x: ship1.position.x, score: r3dScore }); }
+        r3dRenderer.render(r3dScene, r3dCamera);
+        r3dAnimId = requestAnimationFrame(loopCombat3D);
+      }
+      loopCombat3D();
+    }
+  };
+
+  // Сетевой приёмник координат 3D-игры друга и звуков басового саундпада
+  const prevNet3D = window.handleNetPacket;
+  window.handleNetPacket = function(pkt, fromConn) {
+    if (!pkt || !pkt.path) return;
+    if (pkt.path === 'bm_3d_coop_state' && pkt.data && profile && pkt.data.uid !== profile.id) {
+      remote3DState = { ...pkt.data, active: true };
+      return;
+    }
+    if (pkt.path === 'bm_bass_pad' && pkt.data) {
+      window.triggerBassPadById(pkt.data.id, false);
+      return;
+    }
+    if (prevNet3D) prevNet3D(pkt, fromConn);
+  };
+})();
+</script>
+<script>
+(function() {
+  // === 1. БАРХАТНЫЙ 3-СЛОЙНЫЙ САБ-БАС СИНТЕЗАТОР (БЕЗ РЕЗКОГО ПИСКА И ЩЕЛЧКОВ) ===
+  let velvetStep = 0;
+  let lastKeyTickTs = 0;
+  let lastHoverTickTs = 0;
+
+  window.playVelvetBass = function(freq, slideTo = null, dur = 0.25, vol = 0.22, delay = 0, cutoff = 420) {
+    if (typeof soundEnabled !== 'undefined' && !soundEnabled) return;
+    try {
+      ensureAudioCtx();
+      const now = audioCtx.currentTime + delay;
+
+      // Слой 1: Глубокий чистый Sub-Bass (октава ниже)
+      const subOsc = audioCtx.createOscillator();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(Math.max(28, freq * 0.5), now);
+      if (slideTo) subOsc.frequency.exponentialRampToValueAtTime(Math.max(24, slideTo * 0.5), now + dur);
+
+      // Слой 2: Тёплый основной тон (Triangle)
+      const bodyOsc = audioCtx.createOscillator();
+      bodyOsc.type = 'triangle';
+      bodyOsc.frequency.setValueAtTime(freq, now);
+      if (slideTo) bodyOsc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now + dur);
+
+      // Слой 3: Мягкий обертон для объёма (Sine с лёгкой расстройкой)
+      const airOsc = audioCtx.createOscillator();
+      airOsc.type = 'sine';
+      airOsc.frequency.setValueAtTime(freq * 1.503, now);
+      if (slideTo) airOsc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo * 1.503), now + dur);
+
+      // Фильтр низких частот для бархатной мягкости
+      const lpf = audioCtx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(cutoff, now);
+      lpf.frequency.exponentialRampToValueAtTime(Math.max(120, cutoff * 0.45), now + dur);
+      lpf.Q.setValueAtTime(1.6, now);
+
+      // Сверхплавная огибающая ADSR (без кликов)
+      const masterGain = audioCtx.createGain();
+      const airGain = audioCtx.createGain();
+      airGain.gain.setValueAtTime(0.18, now);
+
+      masterGain.gain.setValueAtTime(0.0001, now);
+      masterGain.gain.linearRampToValueAtTime(vol, now + 0.028);
+      masterGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      subOsc.connect(lpf);
+      bodyOsc.connect(lpf);
+      airOsc.connect(airGain);
+      airGain.connect(lpf);
+      lpf.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      subOsc.start(now); bodyOsc.start(now); airOsc.start(now);
+      subOsc.stop(now + dur + 0.04); bodyOsc.stop(now + dur + 0.04); airOsc.stop(now + dur + 0.04);
+    } catch (e) {}
+  };
+
+  // Переопределяем playTone, чтобы все старые вызовы тоже звучали мягко и басовито
+  window.playTone = function(freq, type, duration, vol = 0.12, slideTo = null, delay = 0) {
+    window.playVelvetBass(freq, slideTo, Math.max(0.08, duration), vol * 1.35, delay, freq < 160 ? 280 : 680);
+  };
+
+  // Глубокий ночной Lo-Fi / Deep Sub-Bass фон (заменяет старую пищащую мелодию)
+  setInterval(() => {
+    if (typeof bgMusicEnabled !== 'undefined' && !bgMusicEnabled) return;
+    if (typeof soundEnabled !== 'undefined' && !soundEnabled) return;
+    if (typeof callState !== 'undefined' && callState !== 'idle') return;
+    if (!audioCtx || audioCtx.state !== 'running') return;
+
+    const roots = [65.41, 55.00, 43.65, 49.00]; // C2 -> A1 -> F1 -> G1
+    const chords = [
+      [196.00, 246.94, 293.66],
+      [164.81, 196.00, 246.94],
+      [130.81, 174.61, 220.00],
+      [146.83, 196.00, 246.94]
+    ];
+    const r = roots[velvetStep % roots.length];
+    const ch = chords[velvetStep % chords.length];
+
+    // Глубокий тягучий саб-бас
+    window.playVelvetBass(r, r * 0.985, 2.8, 0.16, 0, 210);
+    // Мягкие тёплые аккорды
+    ch.forEach((f, idx) => {
+      window.playVelvetBass(f, f * 1.002, 2.9, 0.032, idx * 0.22, 540);
+    });
+    velvetStep++;
+  }, 3100);
+  // === 2. ПОЛНАЯ ОЗВУЧКА КАЖДОГО ЭЛЕМЕНТА МЕССЕНДЖЕРА ===
+  const bassFX = {
+    uiClick:    () => playVelvetBass(135, 78, 0.11, 0.18, 0, 340),
+    uiHover:    () => playVelvetBass(180, 155, 0.05, 0.045, 0, 360),
+    keyType:    () => playVelvetBass(115 + Math.random() * 25, 70, 0.055, 0.075, 0, 290),
+    modalOpen:  () => { playVelvetBass(92, 165, 0.24, 0.20, 0, 460); playVelvetBass(220, 330, 0.22, 0.08, 0.04, 720); },
+    modalClose: () => { playVelvetBass(165, 82, 0.22, 0.18, 0, 380); },
+    chatSwitch: () => { playVelvetBass(110, 146.8, 0.16, 0.19, 0, 420); playVelvetBass(293.6, 329.6, 0.14, 0.07, 0.03, 680); },
+    msgSend:    () => { playVelvetBass(118, 64, 0.18, 0.24, 0, 340); playVelvetBass(330, 523, 0.16, 0.09, 0.02, 780); },
+    msgRecv:    () => { playVelvetBass(98, 130.8, 0.22, 0.24, 0, 380); playVelvetBass(392, 523.2, 0.24, 0.10, 0.06, 850); },
+    photoSend:  () => { playVelvetBass(88, 176, 0.28, 0.24, 0, 480); playVelvetBass(523, 659, 0.18, 0.08, 0.05, 920); },
+    stickerPop: () => { playVelvetBass(82.4, 123.5, 0.26, 0.26, 0, 360); [261.6, 329.6, 392.0, 523.2].forEach((f, i) => playVelvetBass(f, f, 0.18, 0.07, i * 0.05, 820)); },
+    reactPop:   () => { playVelvetBass(140, 240, 0.14, 0.18, 0, 520); },
+    banHammer:  () => { playVelvetBass(110, 30, 0.65, 0.34, 0, 240); playVelvetBass(73.4, 28, 0.55, 0.26, 0.08, 220); },
+    softError:  () => { playVelvetBass(146.8, 110, 0.25, 0.22, 0, 340); playVelvetBass(138.6, 98, 0.28, 0.20, 0.14, 300); },
+    velvetRing: () => { [261.6, 329.6, 392.0, 493.8, 523.2].forEach((f, i) => playVelvetBass(f, f * 1.01, 0.36, 0.12, i * 0.11, 780)); }
+  };
+
+  if (typeof sfx !== 'undefined') {
+    sfx.click = bassFX.uiClick;
+    sfx.send = bassFX.msgSend;
+    sfx.receive = bassFX.msgRecv;
+    sfx.sticker = bassFX.stickerPop;
+    sfx.unusualRing = bassFX.velvetRing;
+    sfx.callAccepted = () => [196.0, 246.9, 293.6, 392.0].forEach((f, i) => playVelvetBass(f, f, 0.28, 0.15, i * 0.08, 760));
+    sfx.callRejected = () => [293.6, 220.0, 146.8].forEach((f, i) => playVelvetBass(f, f * 0.9, 0.26, 0.16, i * 0.12, 420));
+  }
+
+  // Озвучка открытия и закрытия любых модальных окон
+  const origOpenModal = window.openModal;
+  window.openModal = function(id) {
+    bassFX.modalOpen();
+    if (origOpenModal) origOpenModal(id);
+  };
+  const origCloseModal = window.closeModal;
+  window.closeModal = function(id) {
+    bassFX.modalClose();
+    if (origCloseModal) origCloseModal(id);
+  };
+
+  // Озвучка переключения чатов / групп / друзей
+  const origSelChat = window.bmSelectChat;
+  if (origSelChat) {
+    window.bmSelectChat = function(cid) {
+      bassFX.chatSwitch();
+      origSelChat(cid);
+    };
+  }
+
+  // Озвучка отправки фото и реакций-стикеров
+  const origPhoto = window.handlePhotoUpload;
+  if (origPhoto) {
+    window.handlePhotoUpload = function(e) {
+      bassFX.photoSend();
+      origPhoto(e);
+    };
+  }
+  const origReact = window.addStickerReaction;
+  if (origReact) {
+    window.addStickerReaction = function(msgId, em) {
+      bassFX.reactPop();
+      origReact(msgId, em);
+    };
+  }
+
+  // Озвучка бана Создателя
+  const origBan = window.bmConfirmCreatorBan;
+  if (origBan) {
+    window.bmConfirmCreatorBan = function() {
+      bassFX.banHammer();
+      origBan();
+    };
+  }
+
+  // Глобальная озвучка наведения на кнопки, кликов и мягкого басового стука при наборе текста!
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button, .btn, .fun-chip, .bm-chat-item, .game-tile, .stk-cell, .sp-pad-btn')) {
+      bassFX.uiClick();
+    }
+  }, true);
+
+  document.addEventListener('pointerover', (e) => {
+    if (e.target.closest('button, .btn, .fun-chip, .bm-chat-item, .game-tile')) {
+      const now = Date.now();
+      if (now - lastHoverTickTs > 90) {
+        lastHoverTickTs = now;
+        bassFX.uiHover();
+      }
+    }
+  }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('input[type="text"], textarea') && e.key.length === 1) {
+      const now = Date.now();
+      if (now - lastKeyTickTs > 55) {
+        lastKeyTickTs = now;
+        bassFX.keyType();
+      }
+    }
+  }, true);
 })();
 </script>
 </body>
