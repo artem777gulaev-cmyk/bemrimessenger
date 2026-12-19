@@ -4433,5 +4433,161 @@ window.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 <!-- BM_SPLASH_V1_END -->
+<!-- BM_NET_FIX_START -->
+<script>
+(function() {
+  if (window.__BM_NET_DELIVERY_FIXED__) return;
+  window.__BM_NET_DELIVERY_FIXED__ = true;
+
+  const onlineMap = {};
+  const seenMsgIds = new Set();
+
+  function getMyProfileSafe() {
+    try {
+      if (typeof profile !== 'undefined' && profile && profile.id) return profile;
+      const p = JSON.parse(localStorage.getItem('bm_profile') || 'null');
+      if (p && p.id) return p;
+    } catch (e) {}
+    return null;
+  }
+
+  function getMyBmId() {
+    const p = getMyProfileSafe();
+    if (!p) return '';
+    if (!p.bmId) {
+      p.bmId = 'BM-' + Math.floor(1000 + Math.random() * 9000);
+      localStorage.setItem('bm_profile', JSON.stringify(p));
+    }
+    return p.bmId;
+  }
+
+  // Принудительная отправка любого пакета в общий шифрованный канал, чтобы сообщения не терялись
+  const baseSend = window.sendNetPacket;
+  window.sendNetPacket = function(pkt, skipConn) {
+    if (!pkt) return;
+    const meP = getMyProfileSafe();
+    const myBm = getMyBmId();
+    if (meP) {
+      pkt.fromUid = meP.id;
+      pkt.fromBmId = myBm;
+    }
+    // Если пакет шёл только в личный топик dm_..., дублируем его с пометкой toBmId в global
+    if (pkt.chatId && String(pkt.chatId).startsWith('dm_')) {
+      pkt.toBmId = String(pkt.chatId).replace('dm_', '').toUpperCase();
+      const globalClone = { ...pkt, chatId: 'global', targetTopic: undefined };
+      if (baseSend) baseSend(globalClone, skipConn);
+    }
+    if (baseSend) baseSend(pkt, skipConn);
+  };
+
+  // Регулярный маячок онлайн (раз в 3.5 сек) в общий канал
+  setInterval(() => {
+    const meP = getMyProfileSafe();
+    const myBm = getMyBmId();
+    if (!meP || !myBm) return;
+    window.sendNetPacket({
+      chatId: 'global',
+      path: 'bm_heartbeat_v2',
+      data: { bmId: myBm, uid: meP.id, name: meP.name, color: meP.color, avatar: meP.avatar }
+    });
+    refreshOnlineIndicators();
+  }, 3500);
+
+  function refreshOnlineIndicators() {
+    const now = Date.now();
+    document.querySelectorAll('#bmChatListBox .bm-chat-item').forEach(row => {
+      const oc = row.getAttribute('onclick') || '';
+      const match = oc.match(/dm_(BM-\d+)/i);
+      if (!match) return;
+      const fid = match[1].toUpperCase();
+      const isOnline = onlineMap[fid] && (now - onlineMap[fid] < 13000);
+      const subEl = row.querySelector('div[style*="font-size:11px"]');
+      if (subEl) {
+        subEl.innerHTML = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${isOnline ? '#30a46c;box-shadow:0 0 8px #30a46c' : '#6b7280'};"></span>${isOnline ? '<b style="color:#30a46c;">В сети</b>' : 'Не в сети'} · ${fid}`;
+      }
+    });
+  }
+  setInterval(refreshOnlineIndicators, 1200);
+  // Перехват входящих пакетов: отмечаем онлайн, доставляем личные и общие сообщения
+  const baseHandle = window.handleNetPacket;
+  window.handleNetPacket = function(pkt, fromConn) {
+    if (!pkt || !pkt.path) return;
+    const meP = getMyProfileSafe();
+    const myBm = getMyBmId();
+
+    // Любой пакет от другого человека означает, что он В СЕТИ!
+    const senderBm = (pkt.fromBmId || (pkt.data && pkt.data.bmId) || '').toUpperCase();
+    if (senderBm && senderBm !== myBm) {
+      onlineMap[senderBm] = Date.now();
+      refreshOnlineIndicators();
+    }
+
+    // Если пакет предназначался конкретному пользователю (toBmId), а это не мы — игнорируем
+    if (pkt.toBmId && myBm && pkt.toBmId.toUpperCase() !== myBm.toUpperCase() && pkt.fromBmId !== myBm) {
+      return;
+    }
+
+    if (pkt.path === 'bm_heartbeat_v2' && pkt.data) {
+      if (pkt.data.bmId && pkt.data.bmId !== myBm) {
+        onlineMap[pkt.data.bmId.toUpperCase()] = Date.now();
+        // Автоматически обновляем имя и аватар друга в списке
+        try {
+          let fl = JSON.parse(localStorage.getItem('bm_friends_v4') || '[]');
+          const f = fl.find(x => x.bmId.toUpperCase() === pkt.data.bmId.toUpperCase());
+          if (f && pkt.data.name && f.name !== pkt.data.name) {
+            f.name = pkt.data.name; f.color = pkt.data.color || f.color; f.avatar = pkt.data.avatar || f.avatar;
+            localStorage.setItem('bm_friends_v4', JSON.stringify(fl));
+          }
+        } catch (e) {}
+        refreshOnlineIndicators();
+      }
+      return;
+    }
+
+    // Надёжная доставка сообщений в чат
+    if (pkt.path === 'bm_chat' && pkt.data) {
+      const m = pkt.data;
+      if (meP && m.uid === meP.id) return;
+      if (seenMsgIds.has(m.id)) return;
+      seenMsgIds.add(m.id);
+
+      // Если это личное сообщение для нас — кладем его в диалог с отправителем
+      if (pkt.toBmId && myBm && pkt.toBmId.toUpperCase() === myBm.toUpperCase() && senderBm) {
+        m.chatId = 'dm_' + senderBm;
+        // Автодобавляем отправителя в друзья, если его ещё нет
+        try {
+          let fl = JSON.parse(localStorage.getItem('bm_friends_v4') || '[]');
+          if (!fl.some(x => x.bmId.toUpperCase() === senderBm)) {
+            fl.push({ bmId: senderBm, name: m.author || ('Друг ' + senderBm), color: m.color || '#30a46c', avatar: m.avatar || '' });
+            localStorage.setItem('bm_friends_v4', JSON.stringify(fl));
+          }
+        } catch (e) {}
+      }
+
+      if (typeof messages !== 'undefined' && Array.isArray(messages)) {
+        if (!messages.some(x => x.id === m.id)) {
+          messages.push(m);
+          localStorage.setItem('bm_messages', JSON.stringify(messages));
+          if (typeof sfx !== 'undefined') (m.type === 'sticker' ? sfx.sticker() : sfx.receive());
+          if (typeof renderFeed === 'function') renderFeed();
+        }
+      }
+
+      // Сразу отправляем отправителю галочку "Прочитано"
+      if (meP) {
+        window.sendNetPacket({
+          chatId: 'global',
+          path: 'bm_msg_read',
+          data: { msgId: m.id, readerId: meP.id }
+        });
+      }
+      return;
+    }
+
+    if (baseHandle) baseHandle(pkt, fromConn);
+  };
+})();
+</script>
+<!-- BM_NET_FIX_END -->
 </body>
 </html>
