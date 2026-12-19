@@ -4434,6 +4434,7 @@ window.addEventListener('DOMContentLoaded', () => {
 </script>
 <!-- BM_SPLASH_V1_END -->
 
+
 <!-- BM_KILL_BUG_START -->
 <div class="overlay" id="profileModal">
   <div class="dialog">
@@ -4511,13 +4512,11 @@ window.addEventListener('DOMContentLoaded', () => {
   if (window.__BM_FINAL_NET_KILLER__) return;
   window.__BM_FINAL_NET_KILLER__ = true;
 
-  // Удаляем дубли модалок, если в исходнике какие-то уже были
   ['profileModal', 'themeModal', 'stkModal', 'drawModal'].forEach(id => {
     const all = document.querySelectorAll('#' + id);
     for (let i = 1; i < all.length; i++) all[i].remove();
   });
 
-  // Автосоздание профиля, если его нет (чтобы ПК никогда не падал при отправке)
   function ensureValidProfile() {
     let p = null;
     try { p = JSON.parse(localStorage.getItem('bm_profile') || 'null'); } catch (e) {}
@@ -4590,7 +4589,6 @@ window.addEventListener('DOMContentLoaded', () => {
     window._tHide = setTimeout(() => { bar.style.display = 'none'; }, 4500);
   }
 
-  // Прямой чистый клиент MQTT без старых глючных обёрток
   function initCleanMqtt() {
     if (typeof mqtt === 'undefined') { setTimeout(initCleanMqtt, 400); return; }
     const p = ensureValidProfile();
@@ -4615,13 +4613,11 @@ window.addEventListener('DOMContentLoaded', () => {
         seenPackets.add(pkt.pid);
         if (seenPackets.size > 800) seenPackets.clear();
         if (pkt.fromSession === mySession) return;
-
         onCleanIncoming(pkt);
       } catch (e) {}
     });
   }
 
-  // Переопределяем sendNetPacket на прямой чистый выброс в единый канал
   window.sendNetPacket = function(pkt) {
     if (!pkt || !pkt.path) return;
     const p = ensureValidProfile();
@@ -4653,12 +4649,10 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   setInterval(sendHeartbeatNow, 3000);
 
-  // Честная проверка прочтения сообщений (только если открыт этот чат и вкладка активна)
   function sendHonestReadReceipts() {
     if (document.hidden) return;
     const p = ensureValidProfile();
     if (!Array.isArray(messages)) return;
-    const curTitle = (document.querySelector('.brand-title')?.textContent || '').trim();
     const activeChat = (typeof currentChatId !== 'undefined' && currentChatId) ? currentChatId : 'global';
 
     let changed = false;
@@ -4714,11 +4708,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (pkt.path === 'bm_chat' && pkt.data) {
       const m = pkt.data;
       if (m.uid === p.id) return;
-
-      // Если личное сообщение не нам — игнорируем
       if (pkt.chatMode === 'dm' && pkt.toBmId && pkt.toBmId !== myBm) return;
 
-      // Назначаем правильный ID чата у получателя
       if (pkt.chatMode === 'dm' && senderBm) {
         m.chatId = 'dm_' + senderBm;
         try {
@@ -4751,7 +4742,6 @@ window.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Все остальные события (эффекты, арена, 3D-игры, саундпад, звонки) передаём в штатный обработчик БЕЗ ретрансляции
     const blockRelay = window.sendNetPacket;
     window.sendNetPacket = function() {};
     try {
