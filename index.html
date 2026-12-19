@@ -4433,161 +4433,337 @@ window.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 <!-- BM_SPLASH_V1_END -->
-<!-- BM_NET_FIX_START -->
+
+<!-- BM_KILL_BUG_START -->
+<div class="overlay" id="profileModal">
+  <div class="dialog">
+    <div class="dialog-title">Профиль БемриМессенджера</div>
+    <div class="field"><label>Твой никнейм:</label><input type="text" id="inpNick" placeholder="Введи имя..." maxlength="24"></div>
+    <div class="field"><label>Цвет ника:</label><input type="color" id="inpNickColor" value="#4f8cff" style="width:100%;height:38px;border:none;background:none;"></div>
+    <div class="field"><label>Аватарка (необязательно):</label><input type="file" accept="image/*" onchange="onAvatarPick(event)"></div>
+    <div style="display:flex; gap:8px; margin-top:10px;">
+      <button type="button" class="btn btn-accent" style="flex:1; justify-content:center;" onclick="submitProfile()">Сохранить профиль</button>
+      <button type="button" class="btn" onclick="closeModal('profileModal')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="themeModal">
+  <div class="dialog">
+    <div class="dialog-title">Настройки оформления</div>
+    <div class="grid-2">
+      <div class="field"><label>Фон приложения:</label><input type="color" id="pBgApp" value="#0d1017" onchange="applyPrivateBackground()"></div>
+      <div class="field"><label>Цвет логотипа ОС:</label><input type="color" id="pWinColor" value="#4f8cff" onchange="applyPrivateBackground()"></div>
+      <div class="field"><label>Яркость логотипа:</label><input type="range" id="pWinOpacity" min="0" max="0.8" step="0.05" value="0.32" oninput="applyPrivateBackground()"></div>
+      <div class="field"><label>Свои обои:</label><input type="file" accept="image/*" onchange="onPrivateWallpaperPick(event)"></div>
+      <div class="field"><label>Цвет панелей:</label><input type="color" id="sBgPanel" value="#151922" onchange="previewSharedTheme()"></div>
+      <div class="field"><label>Акцент кнопок:</label><input type="color" id="sAccent" value="#4f8cff" onchange="previewSharedTheme()"></div>
+      <div class="field"><label>Мои сообщения:</label><input type="color" id="sMsgMe" value="#2b3856" onchange="previewSharedTheme()"></div>
+      <div class="field"><label>Чужие сообщения:</label><input type="color" id="sMsgOther" value="#1e2330" onchange="previewSharedTheme()"></div>
+    </div>
+    <div class="field"><label>Свой CSS:</label><textarea id="sCustomCss" rows="2" oninput="previewSharedTheme()"></textarea></div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-accent" style="flex:1; justify-content:center;" onclick="saveAllSettings()">Сохранить</button>
+      <button type="button" class="btn" onclick="closeModal('themeModal')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="stkModal">
+  <div class="dialog">
+    <div class="dialog-title">Создать живой стикер</div>
+    <div style="text-align:center; margin:10px 0;"><img id="stkLivePreview" style="width:96px;height:96px;object-fit:contain;"></div>
+    <div class="grid-2">
+      <div class="field"><label>Название:</label><input type="text" id="stkName" value="Мой стикер"></div>
+      <div class="field"><label>Картинка:</label><input type="file" accept="image/*" onchange="onStickerImgPick(event)"></div>
+      <div class="field"><label>Сдвиг X (px):</label><input type="number" id="animX" value="0" oninput="refreshCustomStickerAnim()"></div>
+      <div class="field"><label>Сдвиг Y (px):</label><input type="number" id="animY" value="-12" oninput="refreshCustomStickerAnim()"></div>
+      <div class="field"><label>Поворот (deg):</label><input type="number" id="animRot" value="10" oninput="refreshCustomStickerAnim()"></div>
+      <div class="field"><label>Масштаб:</label><input type="number" id="animScale" step="0.1" value="1.15" oninput="refreshCustomStickerAnim()"></div>
+      <div class="field"><label>Скорость (сек):</label><input type="number" id="animDur" step="0.1" value="0.8" oninput="refreshCustomStickerAnim()"></div>
+      <div class="field"><label>Фильтр:</label><select id="animFilter" onchange="refreshCustomStickerAnim()"><option value="none">Нет</option><option value="hue-rotate(360deg)">Радуга</option><option value="invert(1)">Инверсия</option></select></div>
+    </div>
+    <div class="field"><label>Свой CSS-кадр:</label><input type="text" id="animRawCss" oninput="refreshCustomStickerAnim()"></div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-accent" style="flex:1; justify-content:center;" onclick="publishCustomSticker()">Добавить стикер</button>
+      <button type="button" class="btn" onclick="closeModal('stkModal')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="drawModal">
+  <div class="dialog">
+    <div class="dialog-title">Общая Рисовалка</div>
+    <canvas id="sharedDrawCanvas" width="440" height="260" style="width:100%;background:#0d1017;border:1px solid var(--border-color);border-radius:10px;touch-action:none;"></canvas>
+    <div style="display:flex; gap:8px; margin-top:10px; align-items:center;">
+      <input type="color" id="drawColor" value="#4f8cff">
+      <input type="range" id="drawSize" min="2" max="18" value="5" style="flex:1;">
+      <button type="button" class="btn btn-danger" onclick="clearSharedDraw(true)">Очистить</button>
+      <button type="button" class="btn btn-accent" onclick="sendDrawToChat()">В чат</button>
+      <button type="button" class="btn" onclick="closeModal('drawModal')">✕</button>
+    </div>
+  </div>
+</div>
+
+<div id="bmToastBar" style="position:fixed;top:64px;left:50%;transform:translateX(-50%);background:#111827;border:1.5px solid #38bdf8;color:#fff;padding:10px 18px;border-radius:12px;z-index:2147483000;display:none;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,0.8);font-size:13.5px;"></div>
 <script>
 (function() {
-  if (window.__BM_NET_DELIVERY_FIXED__) return;
-  window.__BM_NET_DELIVERY_FIXED__ = true;
+  if (window.__BM_FINAL_NET_KILLER__) return;
+  window.__BM_FINAL_NET_KILLER__ = true;
 
-  const onlineMap = {};
-  const seenMsgIds = new Set();
+  // Удаляем дубли модалок, если в исходнике какие-то уже были
+  ['profileModal', 'themeModal', 'stkModal', 'drawModal'].forEach(id => {
+    const all = document.querySelectorAll('#' + id);
+    for (let i = 1; i < all.length; i++) all[i].remove();
+  });
 
-  function getMyProfileSafe() {
-    try {
-      if (typeof profile !== 'undefined' && profile && profile.id) return profile;
-      const p = JSON.parse(localStorage.getItem('bm_profile') || 'null');
-      if (p && p.id) return p;
-    } catch (e) {}
-    return null;
-  }
-
-  function getMyBmId() {
-    const p = getMyProfileSafe();
-    if (!p) return '';
+  // Автосоздание профиля, если его нет (чтобы ПК никогда не падал при отправке)
+  function ensureValidProfile() {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem('bm_profile') || 'null'); } catch (e) {}
+    if (!p || !p.id || !p.name) {
+      const isMob = /Android|iPhone|iPad/i.test(navigator.userAgent);
+      p = {
+        id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        bmId: 'BM-' + Math.floor(1000 + Math.random() * 9000),
+        name: isMob ? 'Игрок_Android' : 'Игрок_ПК',
+        color: isMob ? '#30a46c' : '#4f8cff',
+        avatar: typeof FALLBACK_AVA !== 'undefined' ? FALLBACK_AVA : ''
+      };
+      localStorage.setItem('bm_profile', JSON.stringify(p));
+    }
     if (!p.bmId) {
       p.bmId = 'BM-' + Math.floor(1000 + Math.random() * 9000);
       localStorage.setItem('bm_profile', JSON.stringify(p));
     }
-    return p.bmId;
+    window.profile = p;
+    return p;
+  }
+  ensureValidProfile();
+
+  const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+  const TOPIC = 'bemri_v1_clean_net_channel_2026';
+  const mySession = 's_' + Math.random().toString(36).slice(2, 9);
+  const seenPackets = new Set();
+  const peersOnline = {};
+  let cleanClient = null;
+
+  function setHeaderOnline(ok) {
+    const p = ensureValidProfile();
+    const b = document.getElementById('netBadge');
+    if (!b) return;
+    if (ok) {
+      b.textContent = '● В сети (' + p.bmId + ')';
+      b.style.color = '#30a46c';
+      b.style.borderColor = 'rgba(48, 164, 108, 0.55)';
+    } else {
+      b.textContent = '○ Подключение...';
+      b.style.color = '#e5a93b';
+    }
   }
 
-  // Принудительная отправка любого пакета в общий шифрованный канал, чтобы сообщения не терялись
-  const baseSend = window.sendNetPacket;
-  window.sendNetPacket = function(pkt, skipConn) {
-    if (!pkt) return;
-    const meP = getMyProfileSafe();
-    const myBm = getMyBmId();
-    if (meP) {
-      pkt.fromUid = meP.id;
-      pkt.fromBmId = myBm;
-    }
-    // Если пакет шёл только в личный топик dm_..., дублируем его с пометкой toBmId в global
-    if (pkt.chatId && String(pkt.chatId).startsWith('dm_')) {
-      pkt.toBmId = String(pkt.chatId).replace('dm_', '').toUpperCase();
-      const globalClone = { ...pkt, chatId: 'global', targetTopic: undefined };
-      if (baseSend) baseSend(globalClone, skipConn);
-    }
-    if (baseSend) baseSend(pkt, skipConn);
-  };
-
-  // Регулярный маячок онлайн (раз в 3.5 сек) в общий канал
-  setInterval(() => {
-    const meP = getMyProfileSafe();
-    const myBm = getMyBmId();
-    if (!meP || !myBm) return;
-    window.sendNetPacket({
-      chatId: 'global',
-      path: 'bm_heartbeat_v2',
-      data: { bmId: myBm, uid: meP.id, name: meP.name, color: meP.color, avatar: meP.avatar }
-    });
-    refreshOnlineIndicators();
-  }, 3500);
-
-  function refreshOnlineIndicators() {
+  function refreshFriendStatuses() {
     const now = Date.now();
     document.querySelectorAll('#bmChatListBox .bm-chat-item').forEach(row => {
       const oc = row.getAttribute('onclick') || '';
-      const match = oc.match(/dm_(BM-\d+)/i);
-      if (!match) return;
-      const fid = match[1].toUpperCase();
-      const isOnline = onlineMap[fid] && (now - onlineMap[fid] < 13000);
-      const subEl = row.querySelector('div[style*="font-size:11px"]');
-      if (subEl) {
-        subEl.innerHTML = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${isOnline ? '#30a46c;box-shadow:0 0 8px #30a46c' : '#6b7280'};"></span>${isOnline ? '<b style="color:#30a46c;">В сети</b>' : 'Не в сети'} · ${fid}`;
+      const m = oc.match(/dm_(BM-\d+)/i);
+      if (!m) return;
+      const fid = m[1].toUpperCase();
+      const online = peersOnline[fid] && (now - peersOnline[fid] < 12000);
+      const sub = row.querySelector('div[style*="font-size:11px"]');
+      if (sub) {
+        sub.innerHTML = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${online ? '#30a46c;box-shadow:0 0 8px #30a46c' : '#6b7280'};"></span>${online ? '<b style="color:#30a46c;">В сети</b>' : 'Не в сети'} · ${fid}`;
       }
     });
   }
-  setInterval(refreshOnlineIndicators, 1200);
-  // Перехват входящих пакетов: отмечаем онлайн, доставляем личные и общие сообщения
-  const baseHandle = window.handleNetPacket;
-  window.handleNetPacket = function(pkt, fromConn) {
+
+  function showChatToast(author, text, targetChat) {
+    const bar = document.getElementById('bmToastBar');
+    if (!bar) return;
+    bar.innerHTML = `💬 <b style="color:#38bdf8;">${esc(author)}:</b> ${esc(text)} <span style="font-size:11px;color:#94a3b8;">(Открыть)</span>`;
+    bar.style.display = 'block';
+    bar.onclick = () => {
+      bar.style.display = 'none';
+      if (typeof window.bmSelectChat === 'function') window.bmSelectChat(targetChat);
+    };
+    clearTimeout(window._tHide);
+    window._tHide = setTimeout(() => { bar.style.display = 'none'; }, 4500);
+  }
+
+  // Прямой чистый клиент MQTT без старых глючных обёрток
+  function initCleanMqtt() {
+    if (typeof mqtt === 'undefined') { setTimeout(initCleanMqtt, 400); return; }
+    const p = ensureValidProfile();
+    cleanClient = mqtt.connect(BROKER, {
+      clientId: 'bm_clean_' + p.bmId + '_' + Math.random().toString(16).slice(2, 6),
+      clean: true,
+      reconnectPeriod: 2000
+    });
+
+    cleanClient.on('connect', () => {
+      setHeaderOnline(true);
+      cleanClient.subscribe(TOPIC);
+      sendHeartbeatNow();
+    });
+    cleanClient.on('close', () => setHeaderOnline(false));
+    cleanClient.on('offline', () => setHeaderOnline(false));
+
+    cleanClient.on('message', (topic, payload) => {
+      try {
+        const pkt = JSON.parse(payload.toString());
+        if (!pkt || !pkt.pid || seenPackets.has(pkt.pid)) return;
+        seenPackets.add(pkt.pid);
+        if (seenPackets.size > 800) seenPackets.clear();
+        if (pkt.fromSession === mySession) return;
+
+        onCleanIncoming(pkt);
+      } catch (e) {}
+    });
+  }
+
+  // Переопределяем sendNetPacket на прямой чистый выброс в единый канал
+  window.sendNetPacket = function(pkt) {
     if (!pkt || !pkt.path) return;
-    const meP = getMyProfileSafe();
-    const myBm = getMyBmId();
+    const p = ensureValidProfile();
+    const rawChat = String(pkt.chatId || 'global');
+    const out = {
+      pid: mySession + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      fromSession: mySession,
+      fromUid: p.id,
+      fromBmId: p.bmId.toUpperCase(),
+      path: pkt.path,
+      chatMode: rawChat.startsWith('dm_') ? 'dm' : (rawChat.startsWith('grp_') ? 'grp' : 'global'),
+      toBmId: rawChat.startsWith('dm_') ? rawChat.replace('dm_', '').toUpperCase() : '',
+      groupId: rawChat.startsWith('grp_') ? rawChat : '',
+      data: pkt.data
+    };
+    seenPackets.add(out.pid);
+    if (cleanClient && cleanClient.connected) {
+      cleanClient.publish(TOPIC, JSON.stringify(out));
+    }
+  };
 
-    // Любой пакет от другого человека означает, что он В СЕТИ!
-    const senderBm = (pkt.fromBmId || (pkt.data && pkt.data.bmId) || '').toUpperCase();
+  function sendHeartbeatNow() {
+    const p = ensureValidProfile();
+    window.sendNetPacket({
+      path: 'bm_alive_ping',
+      data: { bmId: p.bmId.toUpperCase(), uid: p.id, name: p.name, color: p.color, avatar: p.avatar }
+    });
+    refreshFriendStatuses();
+  }
+  setInterval(sendHeartbeatNow, 3000);
+
+  // Честная проверка прочтения сообщений (только если открыт этот чат и вкладка активна)
+  function sendHonestReadReceipts() {
+    if (document.hidden) return;
+    const p = ensureValidProfile();
+    if (!Array.isArray(messages)) return;
+    const curTitle = (document.querySelector('.brand-title')?.textContent || '').trim();
+    const activeChat = (typeof currentChatId !== 'undefined' && currentChatId) ? currentChatId : 'global';
+
+    let changed = false;
+    messages.forEach(m => {
+      const mChat = m.chatId || 'global';
+      if (m.uid !== p.id && !String(m.uid).includes('bot') && !m.readSent && mChat === activeChat) {
+        m.readSent = true;
+        changed = true;
+        window.sendNetPacket({ path: 'bm_msg_read', data: { msgId: m.id, readerId: p.id } });
+      }
+    });
+    if (changed) localStorage.setItem('bm_messages', JSON.stringify(messages));
+  }
+  setInterval(sendHonestReadReceipts, 1500);
+
+  const legacyHandle = window.handleNetPacket;
+  function onCleanIncoming(pkt) {
+    const p = ensureValidProfile();
+    const myBm = p.bmId.toUpperCase();
+    const senderBm = (pkt.fromBmId || '').toUpperCase();
+
     if (senderBm && senderBm !== myBm) {
-      onlineMap[senderBm] = Date.now();
-      refreshOnlineIndicators();
+      peersOnline[senderBm] = Date.now();
+      refreshFriendStatuses();
     }
 
-    // Если пакет предназначался конкретному пользователю (toBmId), а это не мы — игнорируем
-    if (pkt.toBmId && myBm && pkt.toBmId.toUpperCase() !== myBm.toUpperCase() && pkt.fromBmId !== myBm) {
-      return;
-    }
-
-    if (pkt.path === 'bm_heartbeat_v2' && pkt.data) {
-      if (pkt.data.bmId && pkt.data.bmId !== myBm) {
-        onlineMap[pkt.data.bmId.toUpperCase()] = Date.now();
-        // Автоматически обновляем имя и аватар друга в списке
+    if (pkt.path === 'bm_alive_ping' && pkt.data) {
+      if (senderBm && senderBm !== myBm) {
+        peersOnline[senderBm] = Date.now();
         try {
           let fl = JSON.parse(localStorage.getItem('bm_friends_v4') || '[]');
-          const f = fl.find(x => x.bmId.toUpperCase() === pkt.data.bmId.toUpperCase());
-          if (f && pkt.data.name && f.name !== pkt.data.name) {
-            f.name = pkt.data.name; f.color = pkt.data.color || f.color; f.avatar = pkt.data.avatar || f.avatar;
+          const ex = fl.find(x => x.bmId.toUpperCase() === senderBm);
+          if (ex && pkt.data.name) {
+            ex.name = pkt.data.name; ex.color = pkt.data.color || ex.color; ex.avatar = pkt.data.avatar || ex.avatar;
             localStorage.setItem('bm_friends_v4', JSON.stringify(fl));
           }
         } catch (e) {}
-        refreshOnlineIndicators();
+        refreshFriendStatuses();
       }
       return;
     }
 
-    // Надёжная доставка сообщений в чат
+    if (pkt.path === 'bm_msg_read' && pkt.data && pkt.data.msgId) {
+      const target = messages.find(x => x.id === pkt.data.msgId);
+      if (target && !target.isRead) {
+        target.isRead = true;
+        localStorage.setItem('bm_messages', JSON.stringify(messages));
+        if (typeof renderFeed === 'function') renderFeed();
+      }
+      return;
+    }
+
     if (pkt.path === 'bm_chat' && pkt.data) {
       const m = pkt.data;
-      if (meP && m.uid === meP.id) return;
-      if (seenMsgIds.has(m.id)) return;
-      seenMsgIds.add(m.id);
+      if (m.uid === p.id) return;
 
-      // Если это личное сообщение для нас — кладем его в диалог с отправителем
-      if (pkt.toBmId && myBm && pkt.toBmId.toUpperCase() === myBm.toUpperCase() && senderBm) {
+      // Если личное сообщение не нам — игнорируем
+      if (pkt.chatMode === 'dm' && pkt.toBmId && pkt.toBmId !== myBm) return;
+
+      // Назначаем правильный ID чата у получателя
+      if (pkt.chatMode === 'dm' && senderBm) {
         m.chatId = 'dm_' + senderBm;
-        // Автодобавляем отправителя в друзья, если его ещё нет
         try {
           let fl = JSON.parse(localStorage.getItem('bm_friends_v4') || '[]');
           if (!fl.some(x => x.bmId.toUpperCase() === senderBm)) {
             fl.push({ bmId: senderBm, name: m.author || ('Друг ' + senderBm), color: m.color || '#30a46c', avatar: m.avatar || '' });
             localStorage.setItem('bm_friends_v4', JSON.stringify(fl));
+            if (typeof renderChatsSidebar === 'function') renderChatsSidebar();
           }
         } catch (e) {}
+      } else if (pkt.chatMode === 'grp' && pkt.groupId) {
+        m.chatId = pkt.groupId;
+      } else {
+        m.chatId = 'global';
       }
 
-      if (typeof messages !== 'undefined' && Array.isArray(messages)) {
-        if (!messages.some(x => x.id === m.id)) {
-          messages.push(m);
-          localStorage.setItem('bm_messages', JSON.stringify(messages));
-          if (typeof sfx !== 'undefined') (m.type === 'sticker' ? sfx.sticker() : sfx.receive());
-          if (typeof renderFeed === 'function') renderFeed();
+      if (!messages.some(x => x.id === m.id)) {
+        messages.push(m);
+        localStorage.setItem('bm_messages', JSON.stringify(messages));
+        if (typeof sfx !== 'undefined') (m.type === 'sticker' ? sfx.sticker() : sfx.receive());
+        if (typeof renderFeed === 'function') renderFeed();
+
+        const activeChat = (typeof currentChatId !== 'undefined' && currentChatId) ? currentChatId : 'global';
+        if (activeChat !== m.chatId) {
+          showChatToast(m.author || 'Друг', m.type === 'text' ? m.text : '[Медиа]', m.chatId);
+        } else {
+          sendHonestReadReceipts();
         }
-      }
-
-      // Сразу отправляем отправителю галочку "Прочитано"
-      if (meP) {
-        window.sendNetPacket({
-          chatId: 'global',
-          path: 'bm_msg_read',
-          data: { msgId: m.id, readerId: meP.id }
-        });
       }
       return;
     }
 
-    if (baseHandle) baseHandle(pkt, fromConn);
-  };
+    // Все остальные события (эффекты, арена, 3D-игры, саундпад, звонки) передаём в штатный обработчик БЕЗ ретрансляции
+    const blockRelay = window.sendNetPacket;
+    window.sendNetPacket = function() {};
+    try {
+      if (legacyHandle) legacyHandle(pkt, null);
+    } finally {
+      window.sendNetPacket = blockRelay;
+    }
+  }
+
+  initCleanMqtt();
 })();
 </script>
-<!-- BM_NET_FIX_END -->
+<!-- BM_KILL_BUG_END -->
 </body>
 </html>
