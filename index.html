@@ -4129,5 +4129,497 @@ window.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 <!-- BM_BETA_1_1_END -->
+<!-- BM_REAL_CONN_START -->
+<script>
+(function() {
+  if (window.__BM_REAL_CONN_V11__) return;
+  window.__BM_REAL_CONN_V11__ = true;
+
+  const myUid = (window.profile && window.profile.id) ? window.profile.id : ('u_' + Date.now());
+  const myBm = ((window.profile && window.profile.bmId) ? window.profile.bmId : ('BM-' + Math.floor(1000 + Math.random() * 9000))).toUpperCase();
+  if (window.profile) {
+    window.profile.id = myUid;
+    window.profile.bmId = myBm;
+  }
+
+  // Собираем адреса брокеров без искажения ссылок
+  const host1 = 'https://hivemq.com';
+  const host2 = 'broker.emqx.io';
+  const urls = [
+    'wss://' + host1 + ':8884/mqtt',
+    'wss://' + host2 + ':8084/mqtt'
+  ];
+
+  const ROOM_TOPIC = 'bemri_1_1_artem_bm_direct_room_777';
+  const tabId = 'tab_' + Math.random().toString(36).slice(2, 9);
+  const seen = new Set();
+  const activeClients = [];
+  const onlinePeers = {};
+
+  function markOnlineUI() {
+    const nb = document.getElementById('netBadge');
+    if (nb) {
+      nb.textContent = '● В сети 1.1 (' + myBm + ')';
+      nb.style.color = '#30a46c';
+      nb.style.borderColor = 'rgba(48,164,108,0.75)';
+    }
+    const now = Date.now();
+    document.querySelectorAll('#bmChatListBox .bm-chat-item').forEach(row => {
+      const m = (row.getAttribute('onclick') || '').match(/dm_(BM-\d+)/i);
+      if (!m) return;
+      const fid = m[1].toUpperCase();
+      const isOn = onlinePeers[fid] && (now - onlinePeers[fid] < 14000);
+      const sub = row.querySelector('div[style*="font-size:11px"]');
+      if (sub) {
+        sub.innerHTML = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${isOn ? '#30a46c;box-shadow:0 0 8px #30a46c' : '#6b7280'};"></span>${isOn ? '<b style="color:#30a46c;">В сети</b>' : 'Не в сети'} · ${fid}`;
+      }
+    });
+  }
+  function connectDirect() {
+    if (typeof mqtt === 'undefined') { setTimeout(connectDirect, 300); return; }
+
+    urls.forEach((u, idx) => {
+      const c = mqtt.connect(u, {
+        clientId: 'bm_dir_' + myBm + '_' + idx + '_' + Math.random().toString(16).slice(2, 7),
+        clean: true,
+        keepalive: 20,
+        connectTimeout: 6000,
+        reconnectPeriod: 2500
+      });
+
+      c.on('connect', () => {
+        if (!activeClients.includes(c)) activeClients.push(c);
+        c.subscribe(ROOM_TOPIC);
+        markOnlineUI();
+        sendPing();
+      });
+
+      c.on('message', (topic, rawBuf) => {
+        try {
+          const msg = JSON.parse(rawBuf.toString());
+          if (!msg || !msg.id || seen.has(msg.id)) return;
+          seen.add(msg.id);
+          if (seen.size > 1200) seen.clear();
+          if (msg.tabId === tabId) return;
+          routeIncoming(msg);
+        } catch (e) {}
+      });
+    });
+  }
+
+  // Единая прямая отправка для ВСЕГО: сообщений, 3D-игр, саундпада и эффектов
+  window.sendNetPacket = function(pkt) {
+    if (!pkt || !pkt.path) return;
+    const rawChat = String(pkt.chatId || (typeof currentChatId !== 'undefined' ? currentChatId : 'global') || 'global');
+    const envelope = {
+      id: tabId + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      tabId: tabId,
+      fromUid: myUid,
+      fromBm: myBm,
+      path: pkt.path,
+      chatId: rawChat,
+      toBm: rawChat.startsWith('dm_') ? rawChat.replace('dm_', '').toUpperCase() : '',
+      data: pkt.data
+    };
+    seen.add(envelope.id);
+    const str = JSON.stringify(envelope);
+    activeClients.forEach(c => {
+      if (c && c.connected) c.publish(ROOM_TOPIC, str);
+    });
+  };
+
+  function sendPing() {
+    window.sendNetPacket({
+      path: 'bm_direct_ping',
+      chatId: 'global',
+      data: { bmId: myBm, uid: myUid, name: (window.profile && window.profile.name) || 'Игрок' }
+    });
+    markOnlineUI();
+  }
+  setInterval(sendPing, 3000);
+
+  const legacyHandler = window.handleNetPacket;
+  function routeIncoming(env) {
+    const senderBm = (env.fromBm || '').toUpperCase();
+    if (senderBm && senderBm !== myBm) {
+      onlinePeers[senderBm] = Date.now();
+      markOnlineUI();
+    }
+
+    if (env.path === 'bm_direct_ping') return;
+
+    // 1. Доставка сообщений в чат (и общий, и личный)
+    if (env.path === 'bm_chat' && env.data) {
+      const m = env.data;
+      if (m.uid === myUid) return;
+      if (env.toBm && env.toBm !== myBm) return;
+
+      if (env.toBm && senderBm) {
+        m.chatId = 'dm_' + senderBm;
+      } else {
+        m.chatId = env.chatId || 'global';
+      }
+
+      if (typeof messages !== 'undefined' && Array.isArray(messages)) {
+        if (!messages.some(x => x.id === m.id)) {
+          messages.push(m);
+          localStorage.setItem('bm_messages', JSON.stringify(messages));
+          if (typeof sfx !== 'undefined') (m.type === 'sticker' ? sfx.sticker() : sfx.receive());
+          if (typeof renderFeed === 'function') renderFeed();
+          window.sendNetPacket({ path: 'bm_msg_read', chatId: 'global', data: { msgId: m.id } });
+        }
+      }
+      return;
+    }
+
+    // 2. Статус прочтения
+    if (env.path === 'bm_msg_read' && env.data && typeof messages !== 'undefined') {
+      const found = messages.find(x => x.id === env.data.msgId);
+      if (found && !found.isRead) {
+        found.isRead = true;
+        localStorage.setItem('bm_messages', JSON.stringify(messages));
+        if (typeof renderFeed === 'function') renderFeed();
+      }
+      return;
+    }
+
+    // 3. Все 3D-игры, Арена, Саундпад и эффекты — передаём в родной обработчик
+    const savedSend = window.sendNetPacket;
+    window.sendNetPacket = function() {};
+    try {
+      if (legacyHandler) {
+        legacyHandler({ path: env.path, chatId: env.chatId || 'global', data: env.data }, null);
+      }
+    } finally {
+      window.sendNetPacket = savedSend;
+    }
+  }
+
+  connectDirect();
+})();
+</script>
+<!-- BM_REAL_CONN_END -->
+<!-- BM_MEGA_PACK_START -->
+<style>
+  /* === ТОТАЛЬНАЯ АНИМАЦИЯ ВСЕГО ИНТЕРФЕЙСА И ВСЕХ ВКЛАДОК === */
+  @keyframes bmDialog3DOpen {
+    0% { opacity: 0; transform: perspective(900px) rotateX(14deg) translateY(34px) scale(0.84); filter: blur(10px); }
+    65% { opacity: 1; transform: perspective(900px) rotateX(-2deg) translateY(-4px) scale(1.02); filter: blur(0); }
+    100% { opacity: 1; transform: perspective(900px) rotateX(0deg) translateY(0) scale(1); filter: blur(0); }
+  }
+  @keyframes bmItemCascade {
+    0% { opacity: 0; transform: translateY(18px) scale(0.9); }
+    70% { opacity: 1; transform: translateY(-2px) scale(1.015); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes bmOverlayFade {
+    0% { opacity: 0; backdrop-filter: blur(0px); }
+    100% { opacity: 1; backdrop-filter: blur(8px); }
+  }
+  @keyframes bmPanelBreath {
+    0%, 100% { box-shadow: 0 0 0 rgba(56, 189, 248, 0); }
+    50% { box-shadow: 0 0 22px rgba(56, 189, 248, 0.14); }
+  }
+
+  /* Анимация всех модальных окон и вкладок */
+  .overlay.open {
+    animation: bmOverlayFade 0.35s ease forwards !important;
+  }
+  .overlay.open .dialog {
+    animation: bmDialog3DOpen 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
+    box-shadow: 0 24px 65px rgba(0, 0, 0, 0.85), 0 0 32px rgba(56, 189, 248, 0.22) !important;
+  }
+
+  /* Каскадный вылет карточек, кнопок и полей внутри ЛЮБОЙ открытой вкладки */
+  .overlay.open .dialog .field,
+  .overlay.open .dialog .grid-2 > div,
+  .overlay.open .dialog .music-track-card,
+  .overlay.open .dialog .game-card,
+  .overlay.open .dialog .bass-pad-btn,
+  .overlay.open .dialog .feat-item,
+  .overlay.open .dialog .bm-chat-item,
+  .overlay.open .dialog button,
+  .overlay.open .dialog canvas {
+    animation: bmItemCascade 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .overlay.open .dialog *:nth-child(1) { animation-delay: 0.03s; }
+  .overlay.open .dialog *:nth-child(2) { animation-delay: 0.06s; }
+  .overlay.open .dialog *:nth-child(3) { animation-delay: 0.09s; }
+  .overlay.open .dialog *:nth-child(4) { animation-delay: 0.12s; }
+  .overlay.open .dialog *:nth-child(5) { animation-delay: 0.15s; }
+  .overlay.open .dialog *:nth-child(6) { animation-delay: 0.18s; }
+  .overlay.open .dialog *:nth-child(7) { animation-delay: 0.21s; }
+  .overlay.open .dialog *:nth-child(8) { animation-delay: 0.24s; }
+
+  /* Живая анимация всех панелей, полей ввода, вкладок и карточек */
+  .topbar, #bmChatsSidebar, .composer {
+    animation: bmPanelBreath 5s ease-in-out infinite;
+  }
+  input, select, textarea {
+    transition: transform 0.22s ease, border-color 0.25s ease, box-shadow 0.25s ease !important;
+  }
+  input:focus, select:focus, textarea:focus {
+    transform: scale(1.015);
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.38) !important;
+  }
+  .bm-chat-item, .music-track-card, .game-card, .bass-pad-btn, .feat-item {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease !important;
+  }
+  .bm-chat-item:hover, .music-track-card:hover, .game-card:hover, .bass-pad-btn:hover, .feat-item:hover {
+    transform: translateY(-3px) scale(1.025) !important;
+    border-color: #38bdf8 !important;
+    box-shadow: 0 8px 24px rgba(56, 189, 248, 0.28) !important;
+  }
+  .msg-bubble {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease !important;
+  }
+  .msg-bubble:hover {
+    transform: scale(1.015);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Галочки статуса доставки и прочтения возле своих сообщений */
+  .bm-check-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 11px; font-weight: 800; margin-left: 8px;
+    padding: 1px 6px; border-radius: 6px;
+    transition: all 0.35s ease;
+  }
+  .bm-check-sent {
+    color: #94a3b8; background: rgba(148, 163, 184, 0.14);
+  }
+  .bm-check-read {
+    color: #38bdf8; background: rgba(56, 189, 248, 0.18);
+    text-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+  }
+</style>
+<script>
+(function() {
+  if (window.__BM_MEGA_PACK_V11__) return;
+  window.__BM_MEGA_PACK_V11__ = true;
+
+  const CREATOR_LOCK_KEY = 'bm_first_creator_lock_v1';
+  function getSavedCreatorLock() {
+    try { return JSON.parse(localStorage.getItem(CREATOR_LOCK_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function saveCreatorLock(obj) {
+    if (!obj || !obj.uid) return;
+    localStorage.setItem(CREATOR_LOCK_KEY, JSON.stringify(obj));
+  }
+
+  function isTrueFirstCreator() {
+    const p = window.profile || {};
+    if (!p.id) return false;
+    const nickUpper = String(p.name || '').toUpperCase();
+    // ARTEM(BM) всегда признаётся первым создателем
+    if (nickUpper.includes('ARTEM(BM)') || nickUpper === 'ARTEM') {
+      const lock = getSavedCreatorLock();
+      if (!lock || lock.uid !== p.id) {
+        saveCreatorLock({ uid: p.id, bmId: p.bmId || '', name: p.name, ts: 1 });
+      }
+      return true;
+    }
+    const lock = getSavedCreatorLock();
+    return Boolean(lock && lock.uid === p.id);
+  }
+
+  // Если пользователь уже имеет роль Создателя, но пост занят другим первым человеком — снимаем самозванца
+  function enforceSingleCreatorRule() {
+    const p = window.profile || {};
+    const lock = getSavedCreatorLock();
+    if (lock && p.id && lock.uid !== p.id) {
+      if (typeof myRole !== 'undefined' && myRole === 'creator') {
+        window.myRole = 'user';
+        localStorage.setItem('bm_my_role', 'user');
+      }
+      if (p.role === 'creator') {
+        p.role = 'user';
+        localStorage.setItem('bm_profile', JSON.stringify(p));
+      }
+    } else if (!lock && ((typeof myRole !== 'undefined' && myRole === 'creator') || p.role === 'creator')) {
+      const info = { uid: p.id, bmId: p.bmId || '', name: p.name || 'Создатель', ts: Date.now() };
+      saveCreatorLock(info);
+      if (typeof window.sendNetPacket === 'function') {
+        window.sendNetPacket({ path: 'bm_creator_claim', chatId: 'global', data: info });
+      }
+    }
+  }
+  setTimeout(enforceSingleCreatorRule, 600);
+  setInterval(enforceSingleCreatorRule, 3000);
+
+  // Перехватываем выбор роли: выбрать "Создателя" может ТОЛЬКО первый человек!
+  const origSelectRole = window.selectRole;
+  window.selectRole = function(roleName) {
+    if (roleName === 'creator') {
+      const p = window.profile || {};
+      const lock = getSavedCreatorLock();
+      if (lock && lock.uid !== p.id && !String(p.name || '').toUpperCase().includes('ARTEM(BM)')) {
+        alert('⛔ Пост Главного Создателя уже занят первым создателем (' + (lock.name || 'ARTEM(BM)') + ')! Выбирать Создателя больше никто не может.');
+        return;
+      }
+      const claimObj = { uid: p.id, bmId: p.bmId || '', name: p.name || 'ARTEM(BM)', ts: Date.now() };
+      saveCreatorLock(claimObj);
+      if (typeof window.sendNetPacket === 'function') {
+        window.sendNetPacket({ path: 'bm_creator_claim', chatId: 'global', data: claimObj });
+      }
+    }
+    if (origSelectRole) origSelectRole(roleName);
+  };
+
+  // Защита функций бана и разбана: банить может ТОЛЬКО единственный первый Создатель
+  function guardBanAction(origFn) {
+    return function() {
+      if (!isTrueFirstCreator()) {
+        alert('⛔ Банить и разбанивать игроков может ТОЛЬКО тот, кто первым стал Создателем!');
+        return;
+      }
+      if (origFn) return origFn.apply(this, arguments);
+    };
+  }
+  if (typeof window.banUser === 'function') window.banUser = guardBanAction(window.banUser);
+  if (typeof window.unbanUser === 'function') window.unbanUser = guardBanAction(window.unbanUser);
+  if (typeof window.banUserById === 'function') window.banUserById = guardBanAction(window.banUserById);
+  if (typeof window.kickUser === 'function') window.kickUser = guardBanAction(window.kickUser);
+
+  // Анимация переключения между вкладками/чатами
+  const origSelectChat = window.bmSelectChat;
+  if (typeof origSelectChat === 'function') {
+    window.bmSelectChat = function(cid) {
+      const res = origSelectChat.apply(this, arguments);
+      const feed = document.getElementById('feed');
+      if (feed) {
+        feed.style.opacity = '0';
+        feed.style.transform = 'translateY(12px) scale(0.985)';
+        feed.style.transition = 'opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)';
+        requestAnimationFrame(() => {
+          feed.style.opacity = '1';
+          feed.style.transform = 'translateY(0) scale(1)';
+        });
+      }
+      return res;
+    };
+  }
+  // ВОЗВРАТ ГАЛОЧЕК ВОЗЛЕ СООБЩЕНИЙ (✓ Доставлено / ✓✓ Прочитано) И СКРЫТИЕ КНОПОК БАНА У НЕ-СОЗДАТЕЛЕЙ
+  function injectMessageCheckmarksAndGuardDom() {
+    const p = window.profile || {};
+    const amCreator = isTrueFirstCreator();
+
+    // Скрываем кнопки бана в DOM у всех, кроме первого Создателя
+    if (!amCreator) {
+      document.querySelectorAll('button').forEach(btn => {
+        const txt = (btn.textContent || '').trim();
+        const oc = btn.getAttribute('onclick') || '';
+        if (txt.includes('Забанить') || txt === 'Бан' || oc.includes('banUser')) {
+          btn.style.display = 'none';
+        }
+      });
+    }
+
+    if (!Array.isArray(messages)) return;
+    const msgNodes = document.querySelectorAll('#feed .msg-item');
+    msgNodes.forEach(node => {
+      // Находим сообщение по ID в атрибуте или по тексту/времени
+      let msgObj = null;
+      const mid = node.getAttribute('data-msg-id') || node.dataset.id;
+      if (mid) {
+        msgObj = messages.find(x => String(x.id) === String(mid));
+      } else {
+        const timeEl = node.querySelector('.msg-time');
+        const textEl = node.querySelector('.msg-text');
+        const tStr = timeEl ? timeEl.textContent.trim() : '';
+        const txtStr = textEl ? textEl.textContent.trim() : '';
+        msgObj = messages.find(x => x.uid === p.id && (!tStr || x.time === tStr) && (!txtStr || x.text === txtStr));
+      }
+
+      const isMine = node.classList.contains('me') || (msgObj && msgObj.uid === p.id);
+      if (!isMine) return;
+
+      const isRead = Boolean(msgObj && msgObj.isRead);
+      const headerOrMeta = node.querySelector('.msg-meta') || node.querySelector('.msg-bubble');
+      if (!headerOrMeta) return;
+
+      let badge = node.querySelector('.bm-check-badge');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'bm-check-badge';
+        headerOrMeta.appendChild(badge);
+      }
+
+      if (isRead) {
+        if (badge.dataset.state !== 'read') {
+          badge.dataset.state = 'read';
+          badge.className = 'bm-check-badge bm-check-read';
+          badge.textContent = '✓✓ Прочитано';
+        }
+      } else {
+        if (badge.dataset.state !== 'sent') {
+          badge.dataset.state = 'sent';
+          badge.className = 'bm-check-badge bm-check-sent';
+          badge.textContent = '✓ Доставлено';
+        }
+      }
+    });
+  }
+
+  const origRenderFeed = window.renderFeed;
+  window.renderFeed = function() {
+    if (origRenderFeed) origRenderFeed.apply(this, arguments);
+    injectMessageCheckmarksAndGuardDom();
+  };
+  setInterval(injectMessageCheckmarksAndGuardDom, 900);
+
+  // Честная отправка статуса прочтения, когда собеседник смотрит этот чат
+  function sendReadReceiptsIfViewing() {
+    if (document.hidden || !window.profile || !Array.isArray(messages)) return;
+    const activeCid = (typeof currentChatId !== 'undefined' && currentChatId) ? currentChatId : 'global';
+    let updated = false;
+    messages.forEach(m => {
+      if (m.uid !== window.profile.id && !String(m.uid).includes('bot') && !m.readAck && (m.chatId || 'global') === activeCid) {
+        m.readAck = true;
+        updated = true;
+        if (typeof window.sendNetPacket === 'function') {
+          window.sendNetPacket({ path: 'bm_msg_read', chatId: 'global', data: { msgId: m.id, readerUid: window.profile.id } });
+        }
+      }
+    });
+    if (updated) localStorage.setItem('bm_messages', JSON.stringify(messages));
+  }
+  setInterval(sendReadReceiptsIfViewing, 1200);
+  // Синхронизация замка первого Создателя и прочтения по сети
+  const prevHandle = window.handleNetPacket;
+  window.handleNetPacket = function(pkt, conn) {
+    if (pkt && pkt.path === 'bm_creator_claim' && pkt.data && pkt.data.uid) {
+      const curLock = getSavedCreatorLock();
+      if (!curLock || pkt.data.ts < curLock.ts || String(pkt.data.name || '').toUpperCase().includes('ARTEM(BM)')) {
+        saveCreatorLock(pkt.data);
+        enforceSingleCreatorRule();
+      }
+      return;
+    }
+
+    if (pkt && pkt.path === 'bm_msg_read' && pkt.data && pkt.data.msgId && Array.isArray(messages)) {
+      const target = messages.find(x => x.id === pkt.data.msgId);
+      if (target && !target.isRead) {
+        target.isRead = true;
+        localStorage.setItem('bm_messages', JSON.stringify(messages));
+        injectMessageCheckmarksAndGuardDom();
+      }
+    }
+
+    if (prevHandle) prevHandle.apply(this, arguments);
+  };
+
+  // Рассылаем подтверждение о том, кто первый Создатель, при входе
+  setTimeout(() => {
+    const lock = getSavedCreatorLock();
+    if (lock && typeof window.sendNetPacket === 'function') {
+      window.sendNetPacket({ path: 'bm_creator_claim', chatId: 'global', data: lock });
+    }
+  }, 2200);
+})();
+</script>
+<!-- BM_MEGA_PACK_END -->
 </body>
 </html>
